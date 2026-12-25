@@ -1,6 +1,6 @@
 # Static: project plan (save file)
 
-Saved 25 Dec 2026. Plan approved. Stage 1 builds on GitHub (Railence/Static, Releases page). Not yet tested on a device.
+Saved 25 Dec 2026. Plan approved. Stage 1 builds on GitHub (Railence/Static, Releases page). Stage 1 tested OK. Stage 2 (v0.2.0) builds, not yet tested on a device.
 If this chat runs out, send this zip in a new chat and say "continue Static".
 
 ## 1. What you asked for
