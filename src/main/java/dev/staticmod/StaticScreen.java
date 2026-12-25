@@ -10,18 +10,21 @@ import net.minecraft.network.chat.Component;
 /** The blue and white Static menu. Tabs are empty until later stages. */
 class StaticScreen extends Screen {
     private static final String[] TABS = {"Video", "Static", "HUD", "Comfort"};
-    private static final String[] NOTES = {
-        "Video sliders come in Stage 3",
-        "Ball settings come in Stage 4",
-        "Screen info comes in Stage 5",
-        "Comfort features come in Stage 6"
+    /** What each tab will hold. These are not working switches yet. */
+    private static final String[][] COMING = {
+        {"Render distance", "Simulation distance", "Brightness"},
+        {"Ball opacity", "Lock ball in place", "Hide ball"},
+        {"FPS counter", "Coordinates", "Armor durability"},
+        {"Zoom", "Toggle sprint", "Waypoints"}
     };
+    private static final int[] STAGE = {3, 4, 5, 6};
     private static final int WHITE = 0xFFFFFFFF;
-    private static final int PANEL = 0xF0101C38;
-    private static final int BLUE = 0xFF2F7BFF;
-    private static final int DARK_BLUE = 0xFF1D3361;
-    private static final int PANEL_WIDTH = 260;
-    private static final int PANEL_HEIGHT = 150;
+    private static final int SOFT = 0xFF8FA6D6;
+    private static final int PANEL_WIDTH = 300;
+    private static final int PANEL_HEIGHT = 170;
+    private static final int SIDE = 84;
+    private static final int TAB_TOP = 38;
+    private static final int TAB_STEP = 32;
 
     private final Screen parent;
     private int tab;
@@ -40,23 +43,47 @@ class StaticScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(g, mouseX, mouseY, delta);
         int x = left();
         int y = top();
-        graphics.fill(x - 1, y - 1, x + PANEL_WIDTH + 1, y + PANEL_HEIGHT + 1, WHITE);
-        graphics.fill(x, y, x + PANEL_WIDTH, y + PANEL_HEIGHT, PANEL);
-        graphics.fill(x, y, x + PANEL_WIDTH, y + 24, BLUE);
-        graphics.text(font, "Static", x + 8, y + 8, WHITE);
-        graphics.text(font, "X", x + PANEL_WIDTH - 15, y + 8, WHITE);
+        // dim the background, then shadow, border and panel
+        g.fill(0, 0, width, height, 0x66050A18);
+        Draw.round(g, x - 4, y - 2, PANEL_WIDTH + 8, PANEL_HEIGHT + 8, 14, 0x55000000);
+        Draw.round(g, x - 1, y - 1, PANEL_WIDTH + 2, PANEL_HEIGHT + 2, 11, 0xFFDCE8FF, 0xFF2F7BFF);
+        Draw.round(g, x, y, PANEL_WIDTH, PANEL_HEIGHT, 10, 0xFA132447, 0xFA0A1228);
 
-        int tabWidth = PANEL_WIDTH / TABS.length;
+        // header
+        Draw.round(g, x + 6, y + 6, PANEL_WIDTH - 12, 26, 8, 0xFF4C97FF, 0xFF1F55D6);
+        Draw.circle(g, x + 12, y + 11, 16, WHITE, WHITE);
+        g.centeredText(font, "S", x + 21, y + 15, 0xFF1F55D6);
+        g.text(font, "Static", x + 34, y + 15, WHITE);
+        Draw.circle(g, x + PANEL_WIDTH - 30, y + 10, 18, 0x40FFFFFF, 0x40FFFFFF);
+        g.centeredText(font, "x", x + PANEL_WIDTH - 21, y + 14, WHITE);
+
+        // tabs on the left
         for (int i = 0; i < TABS.length; i++) {
-            int tabX = x + i * tabWidth;
-            graphics.fill(tabX + 2, y + 28, tabX + tabWidth - 2, y + 48, i == tab ? BLUE : DARK_BLUE);
-            graphics.centeredText(font, TABS[i], tabX + tabWidth / 2, y + 34, WHITE);
+            int tabY = y + TAB_TOP + i * TAB_STEP;
+            if (i == tab) {
+                Draw.round(g, x + 6, tabY, SIDE - 8, 28, 7, 0xFF2F7BFF, 0xFF2462E0);
+                Draw.round(g, x + 9, tabY + 7, 3, 14, 1, WHITE);
+            } else {
+                Draw.round(g, x + 6, tabY, SIDE - 8, 28, 7, 0x22FFFFFF);
+            }
+            g.text(font, TABS[i], x + 17, tabY + 10, i == tab ? WHITE : SOFT);
         }
-        graphics.centeredText(font, NOTES[tab], x + PANEL_WIDTH / 2, y + 95, WHITE);
+
+        // preview cards on the right
+        int cardX = x + SIDE + 6;
+        int cardWidth = PANEL_WIDTH - SIDE - 12;
+        g.text(font, TABS[tab] + " - coming in Stage " + STAGE[tab], cardX + 2, y + TAB_TOP + 2, SOFT);
+        for (int i = 0; i < COMING[tab].length; i++) {
+            int cardY = y + TAB_TOP + 16 + i * 36;
+            Draw.round(g, cardX, cardY, cardWidth, 31, 8, 0x26FFFFFF, 0x14FFFFFF);
+            g.text(font, COMING[tab][i], cardX + 10, cardY + 12, WHITE);
+            Draw.round(g, cardX + cardWidth - 40, cardY + 10, 30, 11, 5, 0x33FFFFFF);
+            g.text(font, "Soon", cardX + cardWidth - 36, cardY + 12, SOFT);
+        }
     }
 
     @Override
@@ -64,13 +91,13 @@ class StaticScreen extends Screen {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             double x = event.x() - left();
             double y = event.y() - top();
-            // Large touch area around the X
-            if (x >= PANEL_WIDTH - 28 && x < PANEL_WIDTH && y >= 0 && y < 24) {
+            // Large touch area around the close button
+            if (x >= PANEL_WIDTH - 38 && x < PANEL_WIDTH && y >= 0 && y < 34) {
                 onClose();
                 return true;
             }
-            if (x >= 0 && x < PANEL_WIDTH && y >= 28 && y < 48) {
-                tab = Math.min(TABS.length - 1, (int) (x / (PANEL_WIDTH / TABS.length)));
+            if (x >= 0 && x < SIDE && y >= TAB_TOP && y < TAB_TOP + TABS.length * TAB_STEP) {
+                tab = (int) ((y - TAB_TOP) / TAB_STEP);
                 return true;
             }
         }

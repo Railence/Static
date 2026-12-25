@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 
@@ -15,7 +16,9 @@ import net.minecraft.client.input.MouseButtonEvent;
 class FloatingBall {
     enum Release { NOT_OURS, DRAGGED, TAP }
 
-    private static final int SIZE = 24;
+    private static final int SIZE = 30;
+    /** Extra touch area around the ball, on every side. */
+    private static final int TOUCH_PADDING = 10;
     private static final int DRAG_START = 4;
     private final Path file = FabricLoader.getInstance().getConfigDir().resolve("static.properties");
 
@@ -53,22 +56,17 @@ class FloatingBall {
         return (int) Math.round(shareY * (height - SIZE));
     }
 
-    void draw(GuiGraphicsExtractor graphics, int width, int height) {
+    /** faded is used while playing, so the ball does not block the view. */
+    void draw(GuiGraphicsExtractor graphics, int width, int height, boolean faded) {
         int x = x(width);
         int y = y(height);
-        circle(graphics, x, y, SIZE, 0xFFFFFFFF);
-        circle(graphics, x + 2, y + 2, SIZE - 4, 0xFF2F7BFF);
-        circle(graphics, x + 8, y + 8, SIZE - 16, 0xFFFFFFFF);
-    }
-
-    /** Draws a filled circle one row at a time. */
-    private static void circle(GuiGraphicsExtractor graphics, int x, int y, int size, int color) {
-        double radius = size / 2.0;
-        for (int row = 0; row < size; row++) {
-            double dy = row + 0.5 - radius;
-            int half = (int) Math.round(Math.sqrt(radius * radius - dy * dy));
-            graphics.fill((int) radius + x - half, y + row, (int) radius + x + half, y + row + 1, color);
-        }
+        int alpha = faded ? 0x99000000 : 0xFF000000;
+        boolean pressed = held && !faded;
+        // soft glow, white ring, blue body, then the "S"
+        Draw.circle(graphics, x - 3, y - 3, SIZE + 6, pressed ? 0x662F7BFF : 0x332F7BFF, pressed ? 0x662F7BFF : 0x332F7BFF);
+        Draw.circle(graphics, x, y, SIZE, alpha | 0xFFFFFF, alpha | 0xCFE0FF);
+        Draw.circle(graphics, x + 2, y + 2, SIZE - 4, alpha | 0x5AA2FF, alpha | 0x1B4FD1);
+        graphics.centeredText(Minecraft.getInstance().font, "S", x + SIZE / 2 + 1, y + SIZE / 2 - 4, alpha | 0xFFFFFF);
     }
 
     boolean press(MouseButtonEvent event, int width, int height) {
@@ -78,7 +76,8 @@ class FloatingBall {
         }
         double insideX = event.x() - x(width);
         double insideY = event.y() - y(height);
-        if (insideX < 0 || insideY < 0 || insideX >= SIZE || insideY >= SIZE) {
+        if (insideX < -TOUCH_PADDING || insideY < -TOUCH_PADDING
+                || insideX >= SIZE + TOUCH_PADDING || insideY >= SIZE + TOUCH_PADDING) {
             return false;
         }
         held = true;

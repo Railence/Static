@@ -3,6 +3,7 @@ package dev.staticmod;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -33,13 +34,20 @@ public class StaticClient implements ClientModInitializer {
             }
         });
 
+        // Ball while playing (menus draw their own copy)
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("static", "ball"), (graphics, delta) -> {
+            if (Minecraft.getInstance().gui.screen() == null) {
+                ball.draw(graphics, graphics.guiWidth(), graphics.guiHeight(), true);
+            }
+        });
+
         // Floating ball on every menu screen
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof StaticScreen) {
                 return;
             }
             ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) ->
-                    ball.draw(graphics, s.width, s.height));
+                    ball.draw(graphics, s.width, s.height, false));
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
                     !ball.press(event, s.width, s.height));
             ScreenMouseEvents.allowMouseDrag(screen).register((s, event, dx, dy) ->
