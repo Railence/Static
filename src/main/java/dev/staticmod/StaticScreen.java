@@ -47,42 +47,35 @@ class StaticScreen extends Screen {
         super.extractRenderState(g, mouseX, mouseY, delta);
         int x = left();
         int y = top();
-        // dim the background, then shadow, border and panel
-        g.fill(0, 0, width, height, 0x66050A18);
-        Draw.round(g, x - 4, y - 2, PANEL_WIDTH + 8, PANEL_HEIGHT + 8, 14, 0x55000000);
-        Draw.round(g, x - 1, y - 1, PANEL_WIDTH + 2, PANEL_HEIGHT + 2, 11, 0xFFDCE8FF, 0xFF2F7BFF);
-        Draw.round(g, x, y, PANEL_WIDTH, PANEL_HEIGHT, 10, 0xFA132447, 0xFA0A1228);
+        // flat dark panel with one blue line at the top
+        g.fill(0, 0, width, height, 0x80040812);
+        Draw.round(g, x, y, PANEL_WIDTH, PANEL_HEIGHT, 12, 0xFA0E1628);
+        Draw.round(g, x + 12, y, PANEL_WIDTH - 24, 2, 1, 0xFF3D8BFF);
 
-        // header
-        Draw.round(g, x + 6, y + 6, PANEL_WIDTH - 12, 26, 8, 0xFF4C97FF, 0xFF1F55D6);
-        Draw.circle(g, x + 12, y + 11, 16, WHITE, WHITE);
-        g.centeredText(font, "S", x + 21, y + 15, 0xFF1F55D6);
-        g.text(font, "Static", x + 34, y + 15, WHITE);
-        Draw.circle(g, x + PANEL_WIDTH - 30, y + 10, 18, 0x40FFFFFF, 0x40FFFFFF);
-        g.centeredText(font, "x", x + PANEL_WIDTH - 21, y + 14, WHITE);
+        g.text(font, "STATIC", x + 12, y + 13, WHITE);
+        g.text(font, Touch.detected ? "Direct touch: on" : "Direct touch: not detected",
+                x + 60, y + 13, SOFT);
+        g.centeredText(font, "x", x + PANEL_WIDTH - 17, y + 12, WHITE);
+        g.fill(x + SIDE, y + TAB_TOP, x + SIDE + 1, y + PANEL_HEIGHT - 10, 0x22FFFFFF);
 
-        // tabs on the left
         for (int i = 0; i < TABS.length; i++) {
             int tabY = y + TAB_TOP + i * TAB_STEP;
             if (i == tab) {
-                Draw.round(g, x + 6, tabY, SIDE - 8, 28, 7, 0xFF2F7BFF, 0xFF2462E0);
-                Draw.round(g, x + 9, tabY + 7, 3, 14, 1, WHITE);
-            } else {
-                Draw.round(g, x + 6, tabY, SIDE - 8, 28, 7, 0x22FFFFFF);
+                Draw.round(g, x + 8, tabY, SIDE - 16, 26, 8, 0xFF2F74F0);
             }
-            g.text(font, TABS[i], x + 17, tabY + 10, i == tab ? WHITE : SOFT);
+            g.text(font, TABS[i], x + 17, tabY + 9, i == tab ? WHITE : SOFT);
         }
 
-        // preview cards on the right
-        int cardX = x + SIDE + 6;
-        int cardWidth = PANEL_WIDTH - SIDE - 12;
-        g.text(font, TABS[tab] + " - coming in Stage " + STAGE[tab], cardX + 2, y + TAB_TOP + 2, SOFT);
+        int rowX = x + SIDE + 12;
+        int rowWidth = PANEL_WIDTH - SIDE - 24;
+        g.text(font, "Coming in Stage " + STAGE[tab], rowX, y + TAB_TOP + 4, SOFT);
         for (int i = 0; i < COMING[tab].length; i++) {
-            int cardY = y + TAB_TOP + 16 + i * 36;
-            Draw.round(g, cardX, cardY, cardWidth, 31, 8, 0x26FFFFFF, 0x14FFFFFF);
-            g.text(font, COMING[tab][i], cardX + 10, cardY + 12, WHITE);
-            Draw.round(g, cardX + cardWidth - 40, cardY + 10, 30, 11, 5, 0x33FFFFFF);
-            g.text(font, "Soon", cardX + cardWidth - 36, cardY + 12, SOFT);
+            int rowY = y + TAB_TOP + 20 + i * 34;
+            g.text(font, COMING[tab][i], rowX, rowY + 10, WHITE);
+            // switch drawn as "off": not working yet
+            Draw.round(g, rowX + rowWidth - 24, rowY + 7, 24, 13, 6, 0xFF26324D);
+            Draw.circle(g, rowX + rowWidth - 22, rowY + 9, 9, SOFT, SOFT);
+            g.fill(rowX, rowY + 29, rowX + rowWidth, rowY + 30, 0x1AFFFFFF);
         }
     }
 

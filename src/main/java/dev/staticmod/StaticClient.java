@@ -29,15 +29,23 @@ public class StaticClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {
                 if (client.gui.screen() == null) {
-                    client.gui.setScreen(new BallScreen());
+                    openMenu(client, null);
                 }
             }
         });
 
         // Ball while playing (menus draw their own copy)
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("static", "ball"), (graphics, delta) -> {
-            if (Minecraft.getInstance().gui.screen() == null) {
-                ball.draw(graphics, graphics.guiWidth(), graphics.guiHeight(), true);
+            Minecraft client = Minecraft.getInstance();
+            if (client.gui.screen() != null) {
+                ball.stopTouch();
+                return;
+            }
+            boolean tapped = ball.playFrame(client, graphics.guiWidth(), graphics.guiHeight());
+            ball.draw(graphics, graphics.guiWidth(), graphics.guiHeight(), true);
+            if (tapped) {
+                // open after this frame has been drawn
+                client.execute(() -> openMenu(client, null));
             }
         });
 
@@ -63,9 +71,6 @@ public class StaticClient implements ClientModInitializer {
     }
 
     static void openMenu(Minecraft client, Screen parent) {
-        if (parent instanceof BallScreen) {
-            parent = null;
-        }
         // Chests and the inventory must be closed properly, not reopened later
         if (parent instanceof AbstractContainerScreen && client.player != null) {
             client.player.closeContainer();
