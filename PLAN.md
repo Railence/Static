@@ -57,3 +57,12 @@ Note: on servers, the server limits render and simulation distance.
 - [x] Test devices: Samsung A16 5G (DroidBridge, opens 26.3), iPad 11
 - [x] Plan OK (ball way A)
 - [x] GitHub repo Railence/Static
+
+## 8. Progress (read this first when continuing)
+- Repo: Railence/Static. Pushing to main builds the jar and publishes it on the Releases page (tag build-N).
+- Stage 1 and 2: tested OK on Samsung A16 5G, DroidBridge.
+- 0.2.1: bigger touch area, in-game ball, nicer menu. User could not move or open the ball in game.
+- 0.3.0: Right Shift opens "ball mode" (BallScreen): camera frozen, drag or tap the ball. NOT yet tested.
+- Next: test 0.3.0, then Stage 3 (video sliders), 4 (ball settings), 5 (HUD), 6 (comfort), 7 (polish).
+- Later idea: a Horizon PE (Rust) version.
+- User: beginner; simple English, one question at a time.

@@ -29,7 +29,7 @@ public class StaticClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {
                 if (client.gui.screen() == null) {
-                    openMenu(client, null);
+                    client.gui.setScreen(new BallScreen());
                 }
             }
         });
@@ -63,6 +63,9 @@ public class StaticClient implements ClientModInitializer {
     }
 
     static void openMenu(Minecraft client, Screen parent) {
+        if (parent instanceof BallScreen) {
+            parent = null;
+        }
         // Chests and the inventory must be closed properly, not reopened later
         if (parent instanceof AbstractContainerScreen && client.player != null) {
             client.player.closeContainer();
