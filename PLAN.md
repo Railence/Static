@@ -1,6 +1,6 @@
 # Static: project plan (save file)
 
-Saved 25 Dec 2026. Plan approved. Stage 1 code written, NOT yet built or tested.
+Saved 25 Dec 2026. Plan approved. Stage 1 builds on GitHub (Railence/Static, Releases page). Not yet tested on a device.
 If this chat runs out, send this zip in a new chat and say "continue Static".
 
 ## 1. What you asked for
@@ -56,4 +56,4 @@ Note: on servers, the server limits render and simulation distance.
 ## 7. Needed from you
 - [x] Test devices: Samsung A16 5G (DroidBridge, opens 26.3), iPad 11
 - [x] Plan OK (ball way A)
-- [ ] Empty GitHub repo named Static (GitHub already connected)
+- [x] GitHub repo Railence/Static
