@@ -1,0 +1,59 @@
+# Static: project plan (save file)
+
+Saved 25 Dec 2026. Plan approved. Stage 1 code written, NOT yet built or tested.
+If this chat runs out, send this zip in a new chat and say "continue Static".
+
+## 1. What you asked for
+- A Minecraft Java mod called **Static**, for **26.3 + Fabric**, made for phones and tablets.
+- A floating ball you can slide around. Tap it to open a menu.
+- Also open the menu with a key (keybind).
+- Blue-ish style with white accent.
+- Should work on any mobile Java launcher.
+- Many QoL (quality of life = comfort) features.
+- You are a beginner: simple words, complete files.
+
+## 2. Things you need to know first
+- **The ball during gameplay:** while you walk around, the game locks the camera and usually does not know where your finger is. So a mod ball probably cannot be tapped or dragged then. It can in menus (pause, inventory, chat).
+- **Launchers:** 26.3 changed its input system (GLFW to SDL3). A launcher must be able to start 26.3, and some may not yet. A mod cannot fix that.
+- **Testing:** Claude cannot run your launcher. You test, and send screenshots or the log file.
+- **Building:** Claude's workspace cannot download Minecraft or Fabric. The plan is to build the mod file (.jar) free on GitHub. You need a GitHub account.
+
+## 3. Ways to do the ball
+| Way | How it works | Downside |
+|---|---|---|
+| **A (recommended)** | Ball works in menus. In gameplay, a launcher on-screen button set to Right Shift opens Static. | One extra launcher button. |
+| B | A button "frees" the pointer during play so you can touch the ball. | Still needs a button, stops camera control, may differ per launcher. |
+
+## 4. Features
+**Video:** render distance, simulation distance, brightness, fullbright (brighter than normal), FOV (view width), max FPS, clouds, particles, entity distance, "FPS boost" preset.
+
+**Static settings:** ball opacity, ball size, lock in place, hide/show ball, snap to screen edge, reset position, menu size, keybind.
+
+**Screen info (HUD):** FPS, coordinates, direction, ping, in-game time, armor and tool durability, potion timers. Each on/off and movable.
+
+**Comfort:** zoom, toggle sprint, toggle sneak, death location, saved waypoints, low-durability warning, volume sliders, favorites page.
+
+Not included: cheats (x-ray, reach, auto-attack). They get players banned.
+
+Note: on servers, the server limits render and simulation distance.
+
+## 5. Stages (each one gives a working version)
+1. Empty mod that builds and loads. Proves your launcher works.
+2. Ball + blue/white menu + keybind.
+3. Video sliders.
+4. Static settings, saved after restart.
+5. HUD.
+6. Comfort features.
+7. Polish and testing on more launchers.
+
+## 6. Technical notes (for Claude)
+- MC 26.3, Java 25.
+- Client-side only. Versions: Loom 1.20-SNAPSHOT, Loader 0.20.1, Fabric API 0.170.0+26.3, Gradle 9.9.4. Mod id `static`; Java package `dev.staticmod` ("static" is a reserved Java word).
+- Use only Minecraft's own screen/input code. No direct SDL calls and no native libraries, for launcher compatibility.
+- Build with GitHub Actions.
+- Separate project from BotCore.
+
+## 7. Needed from you
+- [x] Test devices: Samsung A16 5G (DroidBridge, opens 26.3), iPad 11
+- [x] Plan OK (ball way A)
+- [ ] Empty GitHub repo named Static (GitHub already connected)
