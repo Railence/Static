@@ -8,6 +8,15 @@ public interface Canvas {
     /** Fills a box given in screen pixels. */
     void pixels(int x1, int y1, int x2, int y2, int argb);
 
+    /** A box in screen pixels that fades from the top colour to the bottom colour. */
+    void gradient(int x1, int y1, int x2, int y2, int top, int bottom);
+
+    /**
+     * One corner of a smooth circle (see Atlas), placed in screen pixels.
+     * which: 0 top left, 1 top right, 2 bottom left, 3 bottom right.
+     */
+    void corner(int x, int y, int radius, int thickness, int which, int argb);
+
     /** Text in menu units, without a shadow. */
     void text(String text, int x, int y, int argb);
 

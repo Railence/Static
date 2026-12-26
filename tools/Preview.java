@@ -9,6 +9,8 @@ import javax.imageio.ImageIO;
 
 /** Draws the menu outside the game and checks the finger handling. Font is only similar to Minecraft's. */
 public class Preview {
+    static BufferedImage atlas;
+
     static final class Screen implements Canvas {
         final BufferedImage image;
         final Graphics2D g;
@@ -36,7 +38,32 @@ public class Preview {
 
         public int scale() { return s; }
 
+        public void gradient(int x1, int y1, int x2, int y2, int top, int bottom) {
+            calls++;
+            g.setPaint(new GradientPaint(0, y1, new Color(top, true), 0, y2, new Color(bottom, true)));
+            g.fillRect(x1, y1, x2 - x1, y2 - y1);
+        }
+
+        /** Reads the same picture the game uses. */
+        public void corner(int x, int y, int radius, int thickness, int which, int argb) {
+            calls++;
+            int[] at = Atlas.at(radius, thickness);
+            for (int i = 0; i < radius; i++) {
+                for (int j = 0; j < radius; j++) {
+                    int a = atlas.getRGB(at[0] + (which & 1) * radius + i, at[1] + (which >> 1) * radius + j) >>> 24;
+                    a = a * (argb >>> 24) / 255;
+                    if (a > 0) {
+                        g.setColor(new Color((a << 24) | (argb & 0xFFFFFF), true));
+                        g.fillRect(x + i, y + j, 1, 1);
+                    }
+                }
+            }
+        }
+
+        static int calls;
+
         public void pixels(int x1, int y1, int x2, int y2, int argb) {
+            calls++;
             if (x2 <= x1 || y2 <= y1) return;
             g.setColor(new Color(argb, true));
             g.fillRect(x1, y1, x2 - x1, y2 - y1);
@@ -118,13 +145,16 @@ public class Preview {
 
     public static void main(String[] args) throws Exception {
         new File("out").mkdirs();
+        atlas = ImageIO.read(new File("../src/main/resources/assets/static/textures/gui/shapes.png"));
         String[] names = {"favorites", "video", "touch", "ball", "hud", "comfort", "launcher", "menu"};
         // 585x270 is a 2340x1080 phone at 50% resolution; 320x240 is Minecraft's smallest
         for (int[] size : new int[][] {{585, 270}, {320, 240}}) {
             for (int tab = 0; tab < names.length; tab++) {
                 Menu menu = new Menu(new Host(), tab);
                 menu.draw(new Screen(size[0], size[1], 2), size[0], size[1], 0);
+                Screen.calls = 0;
                 save(render(menu, size[0], size[1], 1000), "out/" + size[0] + "-" + names[tab]);
+                System.out.println("draw steps " + size[0] + " " + names[tab] + ": " + Screen.calls);
             }
         }
 

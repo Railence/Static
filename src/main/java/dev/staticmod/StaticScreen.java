@@ -21,9 +21,13 @@ class StaticScreen extends Screen implements Menu.Host {
         this.menu = new Menu(this, (int) Settings.INSTANCE.get("menu.tab", 1));
     }
 
-    /** No blur or darkening: the game stays visible behind the glass menu. */
+    /** No blur or darkening: what is behind stays visible through the glass menu. */
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        // outside a world there is nothing behind the menu, so show the title screen's scenery
+        if (minecraft.level == null) {
+            extractPanorama(g, delta);
+        }
     }
 
     @Override

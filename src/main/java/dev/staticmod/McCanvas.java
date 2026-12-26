@@ -1,11 +1,17 @@
 package dev.staticmod;
 
+import dev.staticmod.ui.Atlas;
 import dev.staticmod.ui.Canvas;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 /** Draws the menu with Minecraft's own graphics. */
 final class McCanvas implements Canvas {
+    private static final Identifier SHAPES =
+            Identifier.fromNamespaceAndPath("static", "textures/gui/shapes.png");
+
     private final GuiGraphicsExtractor g;
     private final int scale;
     private final double opacity;
@@ -33,6 +39,25 @@ final class McCanvas implements Canvas {
         g.pose().pushMatrix();
         g.pose().scale(1f / scale);
         g.fill(x1, y1, x2, y2, fade(argb));
+        g.pose().popMatrix();
+    }
+
+    @Override
+    public void gradient(int x1, int y1, int x2, int y2, int top, int bottom) {
+        g.pose().pushMatrix();
+        g.pose().scale(1f / scale);
+        g.fillGradient(x1, y1, x2, y2, fade(top), fade(bottom));
+        g.pose().popMatrix();
+    }
+
+    @Override
+    public void corner(int x, int y, int radius, int thickness, int which, int argb) {
+        int[] at = Atlas.at(radius, thickness);
+        g.pose().pushMatrix();
+        g.pose().scale(1f / scale);
+        g.blit(RenderPipelines.GUI_TEXTURED, SHAPES, x, y,
+                at[0] + (which & 1) * radius, at[1] + (which >> 1) * radius,
+                radius, radius, radius, radius, Atlas.WIDTH, Atlas.HEIGHT, fade(argb));
         g.pose().popMatrix();
     }
 

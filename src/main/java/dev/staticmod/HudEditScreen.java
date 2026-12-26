@@ -19,6 +19,10 @@ class HudEditScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        // outside a world there is nothing behind the menu, so show the title screen's scenery
+        if (minecraft.level == null) {
+            extractPanorama(g, delta);
+        }
     }
 
     @Override
