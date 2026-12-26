@@ -13,7 +13,6 @@ class FloatingBall {
     /** Extra touch area around the ball, on every side. */
     private static final int TOUCH_PADDING = 10;
     private static final int DRAG_START = 4;
-    private final Path file = FabricLoader.getInstance().getConfigDir().resolve("static.properties");
 
     private double shareX = 0.0;
     private double shareY = 0.4;
