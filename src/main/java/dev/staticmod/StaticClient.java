@@ -23,6 +23,7 @@ public class StaticClient implements ClientModInitializer {
         openKey = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping("key.static.open", InputConstants.KEY_RSHIFT, category));
 
+        Touch.start();
         FloatingBall ball = new FloatingBall();
 
         // Keybind while playing

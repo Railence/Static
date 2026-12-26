@@ -53,7 +53,8 @@ class StaticScreen extends Screen {
         Draw.round(g, x + 12, y, PANEL_WIDTH - 24, 2, 1, 0xFF3D8BFF);
 
         g.text(font, "STATIC", x + 12, y + 13, WHITE);
-        g.text(font, Touch.detected ? "Direct touch: on" : "Direct touch: not detected",
+        g.text(font, Touch.detected ? "Direct touch: on"
+                        : Touch.connected ? "Direct touch: ready" : "Direct touch: off",
                 x + 60, y + 13, SOFT);
         g.centeredText(font, "x", x + PANEL_WIDTH - 17, y + 12, WHITE);
         g.fill(x + SIDE, y + TAB_TOP, x + SIDE + 1, y + PANEL_HEIGHT - 10, 0x22FFFFFF);

@@ -3,7 +3,7 @@
   "id": "static",
   "version": "${version}",
   "name": "Static",
-  "description": "A floating ball menu with comfort features for mobile players.",
+  "description": "A floating ball menu for mobile players. Uses touchcontroller finger input from the launcher.",
   "environment": "client",
   "entrypoints": {
     "client": ["dev.staticmod.StaticClient"]

@@ -1,57 +1,129 @@
 package dev.staticmod;
 
-import org.lwjgl.PointerBuffer;
-import org.lwjgl.sdl.SDLStdinc;
-import org.lwjgl.sdl.SDLTouch;
-import org.lwjgl.sdl.SDL_Finger;
-import java.nio.LongBuffer;
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.SymbolLookup;
+import java.lang.foreign.ValueLayout;
+import java.lang.invoke.MethodHandle;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 /**
- * Reads the finger position straight from SDL (Minecraft's input library). This works while
- * playing, but only if the launcher passes touches on to SDL. Many may not.
+ * Receives real finger positions from the launcher, using the TouchController mod's message
+ * format. The launcher listens on a local socket and names it in an environment variable.
+ * Each message is: 1 byte length, 4 byte type, then the data.
  */
 final class Touch {
     record Finger(long id, double x, double y) { }
 
-    /** True once any finger has been seen. */
-    static boolean detected;
-    private static boolean broken;
+    private static final Map<Long, Finger> FINGERS = new ConcurrentHashMap<>();
+    static volatile boolean connected;
+    static volatile boolean detected;
 
     private Touch() {
     }
 
-    /** The finger with this id, or with id -1 the first finger that passes the test. */
-    static Finger find(long wanted, java.util.function.Predicate<Finger> test) {
-        if (broken) {
-            return null;
+    static void start() {
+        String name = System.getenv("TOUCH_CONTROLLER_PROXY_SOCKET");
+        if (name == null || name.isEmpty()) {
+            System.out.println("[Static] The launcher did not offer finger input.");
+            return;
         }
-        try {
-            LongBuffer devices = SDLTouch.SDL_GetTouchDevices();
-            if (devices == null) {
-                return null;
+        Thread thread = new Thread(() -> listen(name), "Static finger input");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** The finger with this id, or with id -1 the first finger that passes the test. */
+    static Finger find(long wanted, Predicate<Finger> test) {
+        if (wanted != -1) {
+            return FINGERS.get(wanted);
+        }
+        for (Finger finger : FINGERS.values()) {
+            if (test.test(finger)) {
+                return finger;
             }
-            Finger found = null;
-            for (int d = devices.position(); d < devices.limit() && found == null; d++) {
-                PointerBuffer fingers = SDLTouch.SDL_GetTouchFingers(devices.get(d));
-                if (fingers == null) {
+        }
+        return null;
+    }
+
+    private static void listen(String name) {
+        try (Arena arena = Arena.ofConfined()) {
+            Linker linker = Linker.nativeLinker();
+            SymbolLookup libc = linker.defaultLookup();
+            ValueLayout.OfInt i = ValueLayout.JAVA_INT;
+            MethodHandle socket = linker.downcallHandle(libc.find("socket").orElseThrow(),
+                    FunctionDescriptor.of(i, i, i, i));
+            MethodHandle connect = linker.downcallHandle(libc.find("connect").orElseThrow(),
+                    FunctionDescriptor.of(i, i, ValueLayout.ADDRESS, i));
+            MethodHandle read = linker.downcallHandle(libc.find("read").orElseThrow(),
+                    FunctionDescriptor.of(ValueLayout.JAVA_LONG, i, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+            MethodHandle close = linker.downcallHandle(libc.find("close").orElseThrow(), FunctionDescriptor.of(i, i));
+
+            // Android "abstract" socket address: family 1, a zero byte, then the name
+            byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
+            MemorySegment address = arena.allocate(110, 2);
+            address.set(ValueLayout.JAVA_SHORT, 0, (short) 1);
+            MemorySegment.copy(bytes, 0, address, ValueLayout.JAVA_BYTE, 3, Math.min(bytes.length, 107));
+
+            int fd = (int) socket.invoke(1, 1, 0);
+            if (fd < 0 || (int) connect.invoke(fd, address, 3 + Math.min(bytes.length, 107)) != 0) {
+                System.err.println("[Static] Could not connect to the launcher's finger input.");
+                return;
+            }
+            connected = true;
+            System.out.println("[Static] Connected to the launcher's finger input.");
+
+            MemorySegment buffer = arena.allocate(256);
+            while (readFully(read, fd, buffer, 1)) {
+                int length = buffer.get(ValueLayout.JAVA_BYTE, 0) & 0xFF;
+                if (length == 0) {
                     continue;
                 }
-                for (int i = fingers.position(); i < fingers.limit() && found == null; i++) {
-                    SDL_Finger raw = SDL_Finger.create(fingers.get(i));
-                    Finger finger = new Finger(raw.id(), raw.x(), raw.y());
-                    detected = true;
-                    if (wanted == -1 ? test.test(finger) : finger.id() == wanted) {
-                        found = finger;
-                    }
+                if (!readFully(read, fd, buffer, length)) {
+                    break;
                 }
-                SDLStdinc.SDL_free(fingers);
+                handle(ByteBuffer.wrap(buffer.asSlice(0, length).toArray(ValueLayout.JAVA_BYTE)));
             }
-            SDLStdinc.SDL_free(devices);
-            return found;
-        } catch (RuntimeException | LinkageError e) {
-            broken = true;
-            System.err.println("[Static] Direct touch is not available: " + e);
-            return null;
+            close.invoke(fd);
+        } catch (Throwable e) {
+            System.err.println("[Static] Finger input stopped: " + e);
+        }
+        connected = false;
+        FINGERS.clear();
+    }
+
+    private static boolean readFully(MethodHandle read, int fd, MemorySegment buffer, int length)
+            throws Throwable {
+        int done = 0;
+        while (done < length) {
+            long got = (long) read.invoke(fd, buffer.asSlice(done), (long) (length - done));
+            if (got <= 0) {
+                return false;
+            }
+            done += (int) got;
+        }
+        return true;
+    }
+
+    private static void handle(ByteBuffer message) {
+        if (message.remaining() < 4) {
+            return;
+        }
+        int type = message.getInt();
+        if (type == 1 && message.remaining() == 12) {          // finger down or moved
+            long id = message.getInt();
+            FINGERS.put(id, new Finger(id, message.getFloat(), message.getFloat()));
+            detected = true;
+        } else if (type == 2 && message.remaining() == 4) {    // one finger lifted
+            FINGERS.remove((long) message.getInt());
+        } else if (type == 3) {                                // all fingers lifted
+            FINGERS.clear();
         }
     }
 }
