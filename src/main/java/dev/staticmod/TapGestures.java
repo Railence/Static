@@ -77,7 +77,7 @@ final class TapGestures {
     }
 
     /** Read again for every new finger, so changing the launcher setting works right away. */
-    private static boolean enabled() {
+    static boolean enabled() {
         try {
             // the setting is on unless the file says it is off
             return !Files.readString(PREFS).contains("name=\"minecraft_touch_gestures\" value=\"false\"");

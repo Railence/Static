@@ -29,6 +29,8 @@ final class Touch {
     private static final Map<Long, Finger> FINGERS = new ConcurrentHashMap<>();
     static volatile boolean connected;
     static volatile boolean detected;
+    /** DroidBridge names its socket after itself. */
+    static final boolean droidBridge = "DroidBridge".equals(System.getenv("TOUCH_CONTROLLER_PROXY_SOCKET"));
 
     private Touch() {
     }

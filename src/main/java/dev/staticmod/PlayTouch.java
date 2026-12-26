@@ -28,7 +28,7 @@ public final class PlayTouch {
 
     /** True while Static steers the camera, so the launcher's mouse movement is ignored. */
     public boolean ownsCamera() {
-        return Touch.connected && System.currentTimeMillis() - lastTouch < 150;
+        return Touch.droidBridge && Touch.connected && System.currentTimeMillis() - lastTouch < 150;
     }
 
     boolean takeTap() {
@@ -97,6 +97,9 @@ public final class PlayTouch {
                 if (ballFinger == -1 && ball.onBall(px, py, width, height)) {
                     ballFinger = finger.serial();
                     ball.grab(px, py, width, height);
+                } else if (!Touch.droidBridge) {
+                    // other launchers still handle tapping and looking themselves
+                    continue;
                 } else if (onHotbar(px, py, width, height)) {
                     // DroidBridge's own hotbar tapping is off in this mode, so do it here
                     int slot = (int) Math.floor((px - (width / 2 - 90)) / 20);

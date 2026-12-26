@@ -1,14 +1,7 @@
 package dev.staticmod;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Properties;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
+import dev.staticmod.ui.BallArt;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 
@@ -32,16 +25,8 @@ class FloatingBall {
     private double offsetY;
 
     FloatingBall() {
-        if (Files.exists(file)) {
-            try (Reader reader = Files.newBufferedReader(file)) {
-                Properties p = new Properties();
-                p.load(reader);
-                shareX = clamp(Double.parseDouble(p.getProperty("ballX", "0")), 1);
-                shareY = clamp(Double.parseDouble(p.getProperty("ballY", "0.4")), 1);
-            } catch (IOException | IllegalArgumentException e) {
-                System.err.println("[Static] Could not read settings: " + e.getMessage());
-            }
-        }
+        shareX = clamp(Settings.INSTANCE.get("ballX", 0.0), 1);
+        shareY = clamp(Settings.INSTANCE.get("ballY", 0.4), 1);
     }
 
     private static double clamp(double value, double max) {
@@ -58,15 +43,7 @@ class FloatingBall {
 
     /** faded is used while playing, so the ball does not block the view. */
     void draw(GuiGraphicsExtractor graphics, int width, int height, boolean faded) {
-        int x = x(width);
-        int y = y(height);
-        boolean active = held || touched;
-        int alpha = faded && !active ? 0xA0000000 : 0xF0000000;
-        // thin blue ring, dark centre, white dot
-        Draw.circle(graphics, x, y, SIZE, alpha | 0x3D8BFF, alpha | 0x2A63E8);
-        Draw.circle(graphics, x + 2, y + 2, SIZE - 4, alpha | 0x0E1628, alpha | 0x0E1628);
-        int dot = active ? 14 : 10;
-        Draw.circle(graphics, x + (SIZE - dot) / 2, y + (SIZE - dot) / 2, dot, alpha | 0xFFFFFF, alpha | 0xD6E4FF);
+        BallArt.draw(new McCanvas(graphics), x(width), y(height), SIZE, held || touched, faded);
     }
 
     private boolean touched;
@@ -157,13 +134,8 @@ class FloatingBall {
     }
 
     private void save() {
-        Properties p = new Properties();
-        p.setProperty("ballX", Double.toString(shareX));
-        p.setProperty("ballY", Double.toString(shareY));
-        try (Writer writer = Files.newBufferedWriter(file)) {
-            p.store(writer, "Static settings");
-        } catch (IOException e) {
-            System.err.println("[Static] Could not save settings: " + e.getMessage());
-        }
+        Settings.INSTANCE.set("ballX", shareX);
+        Settings.INSTANCE.set("ballY", shareY);
+        Settings.INSTANCE.save();
     }
 }

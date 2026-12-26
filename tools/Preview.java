@@ -1,0 +1,199 @@
+import dev.staticmod.ui.*;
+import dev.staticmod.ui.Canvas;
+import dev.staticmod.ui.Menu;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Draws the menu outside the game and checks the finger handling. Font is only similar to Minecraft's. */
+public class Preview {
+    static final class Screen implements Canvas {
+        final BufferedImage image;
+        final Graphics2D g;
+        final int w, h, s;
+
+        Screen(int w, int h, int s) {
+            this.w = w;
+            this.h = h;
+            this.s = s;
+            image = new BufferedImage(w * s, h * s, BufferedImage.TYPE_INT_RGB);
+            g = image.createGraphics();
+            // a pretend world behind the menu
+            g.setPaint(new GradientPaint(0, 0, new Color(0x6FA8FF), 0, h * s, new Color(0xBFD9FF)));
+            g.fillRect(0, 0, w * s, h * s);
+            Random r = new Random(7);
+            for (int x = 0; x < w * s; x += 32) {
+                int top = h * s * 6 / 10 + (int) (Math.sin(x / 150.0) * 40) / 32 * 32;
+                for (int y = top; y < h * s; y += 32) {
+                    int v = r.nextInt(22);
+                    g.setColor(y == top ? new Color(70 + v, 150 + v, 60) : new Color(105 + v, 78 + v, 52));
+                    g.fillRect(x, y, 32, 32);
+                }
+            }
+        }
+
+        public int scale() { return s; }
+
+        public void pixels(int x1, int y1, int x2, int y2, int argb) {
+            if (x2 <= x1 || y2 <= y1) return;
+            g.setColor(new Color(argb, true));
+            g.fillRect(x1, y1, x2 - x1, y2 - y1);
+        }
+
+        static int advance(char c) {
+            return "i!.,:;|".indexOf(c) >= 0 ? 2 : "l'".indexOf(c) >= 0 ? 3 : "It []".indexOf(c) >= 0 ? 4
+                    : "fk<>".indexOf(c) >= 0 ? 5 : 6;
+        }
+
+        public int textWidth(String text) {
+            return text.chars().map(c -> advance((char) c)).sum();
+        }
+
+        public void text(String text, int x, int y, int argb) {
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setColor(new Color(argb, true));
+            for (char c : text.toCharArray()) {
+                Font font = new Font("DejaVu Sans", Font.PLAIN, 1).deriveFont(8.4f * s);
+                int natural = g.getFontMetrics(font).charWidth(c);
+                int room = (advance(c) - 1) * s;
+                if (natural > room && c != ' ') {
+                    font = font.deriveFont(java.awt.geom.AffineTransform.getScaleInstance((double) room / natural, 1));
+                }
+                g.setFont(font);
+                g.drawString(String.valueOf(c), x * s, (y + 7) * s);
+                x += advance(c);
+            }
+        }
+
+        public void clip(int x1, int y1, int x2, int y2) { g.setClip(x1 * s, y1 * s, (x2 - x1) * s, (y2 - y1) * s); }
+
+        public void unclip() { g.setClip(null); }
+    }
+
+    static final class Host implements Menu.Host {
+        final Map<String, Integer> values = new HashMap<>(Map.of("render", 12, "sim", 8, "bright", 50));
+        final java.util.List<String> log = new ArrayList<>();
+
+        public int value(String id) { return values.get(id); }
+        public void change(String id, int v) { values.put(id, v); log.add(id + "=" + v); }
+        public String info(String id) {
+            return switch (id) {
+                case "status" -> "Touch on";
+                case "launcher" -> "DroidBridge";
+                case "finger" -> "On";
+                case "tap" -> "On";
+                case "camera" -> "100%";
+                case "resolution" -> "50%";
+                case "version" -> "0.7.0";
+                case "key" -> "Right Shift";
+                default -> "";
+            };
+        }
+        public void press(String id) { log.add("press " + id); }
+        public void tabChanged(int tab) { log.add("tab " + tab); }
+        public void close() { log.add("close"); }
+    }
+
+    static void check(boolean ok, String what) {
+        if (!ok) throw new AssertionError(what);
+        System.out.println("ok: " + what);
+    }
+
+    static void save(Screen screen, String name) throws Exception {
+        ImageIO.write(screen.image, "png", new File(name + ".png"));
+    }
+
+    static Screen render(Menu menu, int w, int h, long time) {
+        Screen screen = new Screen(w, h, 2);
+        menu.draw(screen, w, h, time);
+        return screen;
+    }
+
+    static void tap(Menu menu, double x, double y) {
+        menu.down(x, y);
+        menu.up(x, y);
+    }
+
+    public static void main(String[] args) throws Exception {
+        new File("out").mkdirs();
+        String[] names = {"favorites", "video", "touch", "ball", "hud", "comfort", "launcher", "menu"};
+        // 585x270 is a 2340x1080 phone at 50% resolution; 320x240 is Minecraft's smallest
+        for (int[] size : new int[][] {{585, 270}, {320, 240}}) {
+            for (int tab = 0; tab < names.length; tab++) {
+                Menu menu = new Menu(new Host(), tab);
+                menu.draw(new Screen(size[0], size[1], 2), size[0], size[1], 0);
+                save(render(menu, size[0], size[1], 1000), "out/" + size[0] + "-" + names[tab]);
+            }
+        }
+
+        // finger checks on the phone size: panel x=77 y=7 w=430 h=256, page starts at x=183 y=39
+        Host host = new Host();
+        Menu menu = new Menu(host, 1);
+        render(menu, 585, 270, 0);
+        render(menu, 585, 270, 1000);
+        int top = 7 + 32 + 26;
+        tap(menu, 400, top + 16 + 33);          // right of middle of the first slider track
+        check(host.values.get("render") > 14, "tapping a slider track sets it: " + host.values.get("render"));
+        int before = host.values.get("sim");
+        menu.down(250, top + 16 + 40 + 33);
+        menu.move(330, top + 16 + 40 + 34);
+        check(host.values.get("sim") == before, "slider waits for the finger to lift");
+        menu.up(490, top + 16 + 40 + 34);
+        menu.down(250, top + 16 + 40 + 33);
+        menu.move(600, top + 16 + 40 + 34);
+        menu.up(600, top + 16 + 40 + 34);
+        check(host.values.get("sim") == 32, "dragging past the end gives the maximum");
+        int bright = host.values.get("bright");
+        menu.down(250, top + 16 + 80 + 33);     // swipe up, starting on a slider
+        menu.move(252, top + 16 + 20);
+        menu.up(252, top + 16 + 20);
+        check(host.values.get("bright") == bright, "scrolling over a slider does not change it");
+        save(render(menu, 585, 270, 2000), "out/585-video-scrolled");
+        menu.wheel(100);
+        render(menu, 585, 270, 2000);
+        host.log.clear();
+        menu.down(300, top + 180);
+        menu.move(300, top - 400);
+        menu.up(300, top - 400);
+        render(menu, 585, 270, 2000);
+        tap(menu, 300, 7 + 256 - 20);           // a row at the bottom of the list
+        save(render(menu, 585, 270, 2100), "out/585-toast");
+        check(host.log.isEmpty(), "unfinished rows do nothing");
+        tap(menu, 100, 39 + 4 * 26 + 14);       // fifth tab
+        check(menu.tab() == 4 && host.log.contains("tab 4"), "tab changes: " + menu.tab());
+        render(menu, 585, 270, 3000);
+        render(menu, 585, 270, 3000);
+        tap(menu, 300, top + 16 + 13);
+        check(host.log.contains("press edit_hud"), "Edit layout opens the HUD editor");
+        tap(menu, 77 + 430 - 18, 7 + 16);
+        check(host.log.contains("close"), "close button works");
+
+        Map<String, Double> saved = new HashMap<>();
+        boolean[] done = {false};
+        HudEditor editor = new HudEditor(new HudEditor.Store() {
+            public double get(String k, double f) { return saved.getOrDefault(k, f); }
+            public void set(String k, double v) { saved.put(k, v); }
+            public void save() {}
+        }, () -> done[0] = true);
+        Screen screen = new Screen(585, 270, 2);
+        editor.draw(screen, 585, 270);
+        save(screen, "out/585-hud-editor");
+        editor.down(12, 12);
+        editor.move(200, 200);
+        editor.up(200, 200);
+        check(saved.get("hud.fps.x") > 0.2 && saved.get("hud.fps.y") > 0.5, "HUD box can be dragged");
+        editor.down(253, 135 + 14);
+        editor.up(253, 135 + 14);
+        check(saved.get("hud.fps.x") == 0, "Reset puts boxes back");
+        editor.down(331, 135 + 14);
+        editor.up(331, 135 + 14);
+        check(done[0], "Done leaves the editor");
+
+        Screen ball = new Screen(120, 60, 2);
+        BallArt.draw(ball, 15, 15, 30, false, false);
+        BallArt.draw(ball, 70, 15, 30, true, false);
+        save(ball, "out/ball");
+    }
+}

@@ -78,7 +78,8 @@ Note: on servers, the server limits render and simulation distance.
 - 0.5.4: slider removed; speed = finger screen pixels x DroidBridge camera multiplier (divides out resolution scale). Static tab shows the values read. NOT yet tested.
 - 0.5.4 tested OK.
 - 0.6.0: Video tab sliders (render, simulation, brightness) using vanilla options. Tested OK.
-- 0.6.1: tap to use and hold to break while finger input is on, follows DroidBridge gesture setting (TapGestures.java). Not yet tested.
-- Next: test 0.6.1, then ball settings, HUD, comfort, polish. Feature list is in the claude.ai Project (static-features.md).
+- 0.6.1: tap to use and hold to break while finger input is on, follows DroidBridge gesture setting (TapGestures.java). Tested OK.
+- 0.7.0: new light blue glass menu (ui/ package, plain Java), 8 tabs, HUD layout editor frame, shared settings, tapping/camera only on DroidBridge. Preview and checks: tools/Preview.java. Not yet tested on device.
+- Next: test 0.7.0, then 0.8.0 ball settings. Other launchers after 1.0.0.
 - Later idea: a Horizon PE (Rust) version.
 - User: beginner; simple English, one question at a time.
