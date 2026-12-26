@@ -13,8 +13,8 @@ jobs:
         with: {gradle-version: '9.9.4'}
       - run: |
           gradle build -q
-          for jar in $(find ~/.gradle .gradle -name '*.jar' | grep -i minecraft); do
-            if unzip -l $jar | grep -q 'net/minecraft/client/MouseHandler.class'; then
+          for jar in $(find $HOME .gradle $GITHUB_WORKSPACE -name "*.jar" 2>/dev/null); do
+            if [ $(unzip -l $jar 2>/dev/null | grep -c "net/minecraft/client/MouseHandler.class") -gt 0 ]; then echo "::notice::$jar";
               OUT=$( (javap -p -cp $jar net.minecraft.client.MouseHandler | grep '('; javap -p -cp $jar net.minecraft.world.entity.Entity | grep ' turn(') | tr '\n' ';')
               echo "::notice::$OUT"
               CODE=$(javap -c -p -cp $jar net.minecraft.client.MouseHandler | sed -n '/void handleAccumulatedMovement();/,/return$/p' | grep -o '// .*' | tr '\n' ';')
