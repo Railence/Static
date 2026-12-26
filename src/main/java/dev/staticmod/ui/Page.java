@@ -32,7 +32,10 @@ public record Page(String name, String about, String[] icon, List<Row> rows) {
             toggle("toggle_sneak", "Toggle sneak", "Tap once to keep sneaking"),
             toggle("autojump", "Auto jump", "Jump up blocks by itself"),
             section("Touch"),
-            slider("hold", "Hold time", "Before holding breaks", 150, 800, 50, " ms"))),
+            slider("hold", "Hold time", "Before holding breaks", 150, 800, 50, " ms"),
+            section("Camera check"),
+            info("sizes", "Screen", "Window / picture width"),
+            info("scales", "Resolution", "At start / now"))),
         new Page("HUD", "Info on your screen", new String[] {
             "###...###", "#.......#", "#.......#", ".........", ".........",
             ".........", "#.......#", "#.......#", "###...###"}, List.of(

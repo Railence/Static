@@ -28,6 +28,19 @@ final class LookSpeed {
         return camera / scale;
     }
 
+    private static long checked;
+    private static int now = -1;
+
+    /** What the launcher's file says now, looked up at most once a second. */
+    static int resolutionNow() {
+        if (System.currentTimeMillis() - checked > 1000) {
+            checked = System.currentTimeMillis();
+            now = read("game_resolution_scale_percent",
+                    "launcher_resolution_preferences", "launcher_preferences");
+        }
+        return now;
+    }
+
     static String describe() {
         return "Camera " + show(CAMERA_PERCENT) + ", resolution " + show(RESOLUTION_PERCENT);
     }
