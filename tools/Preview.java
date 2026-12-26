@@ -44,6 +44,17 @@ public class Preview {
             g.fillRect(x1, y1, x2 - x1, y2 - y1);
         }
 
+        public void ball(int x, int y, int size, int alpha) {
+            try {
+                BufferedImage picture = ImageIO.read(new File(
+                        "../src/main/resources/assets/static/textures/gui/ball_" + size * s + ".png"));
+                g.setClip(null);
+                g.drawImage(picture, x * s, y * s, null);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+
         /** Reads the same picture the game uses. */
         public void corner(int x, int y, int radius, int thickness, int which, int argb) {
             calls++;

@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "static",
   "version": "${version}",
+  "icon": "assets/static/icon.png",
   "name": "Static",
   "description": "A floating ball menu for mobile players. Uses touchcontroller finger input from the launcher.",
   "environment": "client",

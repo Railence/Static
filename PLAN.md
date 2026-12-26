@@ -81,6 +81,7 @@ Note: on servers, the server limits render and simulation distance.
 - 0.6.1: tap to use and hold to break while finger input is on, follows DroidBridge gesture setting (TapGestures.java). Tested OK.
 - 0.7.0: new light blue glass menu (ui/ package, plain Java), 8 tabs, HUD layout editor frame, shared settings, tapping/camera only on DroidBridge. Preview and checks: tools/Preview.java. On device: 3-4 fps with the menu open, dark outside a world.
 - 0.7.1: corners come from textures/gui/shapes.png (ui/Atlas.java, tools/MakeAtlas.java) instead of ~8000 fills per frame; panorama behind the menu outside a world. Not yet tested.
-- Next: test 0.7.1, then 0.8.0 ball settings. Other launchers after 1.0.0.
+- 0.7.2: official logo (tools/make_logo.py, branding/): mod icon, ball and menu header. Not yet tested.
+- Next: test 0.7.2, then 0.8.0 ball settings. Other launchers after 1.0.0.
 - Later idea: a Horizon PE (Rust) version.
 - User: beginner; simple English, one question at a time.

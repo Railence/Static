@@ -95,10 +95,7 @@ public final class Menu {
     }
 
     private void header(Canvas c, int x, int y, int w) {
-        // logo: a tiny version of the floating ball
-        Shapes.circle(c, x + 10, y + 8, 18, Theme.ACCENT_LIGHT, Theme.ACCENT);
-        Shapes.circle(c, x + 13, y + 11, 12, Theme.WHITE, Theme.ACCENT_PALE);
-        Shapes.circle(c, x + 16, y + 14, 6, Theme.ACCENT_LIGHT, Theme.ACCENT);
+        c.ball(x + 10, y + 8, 18, 0xFF);
         c.text("Static", x + 34, y + 13, Theme.TEXT);
 
         String status = host.info("status");

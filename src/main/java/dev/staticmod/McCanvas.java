@@ -62,6 +62,20 @@ final class McCanvas implements Canvas {
     }
 
     @Override
+    public void ball(int x, int y, int size, int alpha) {
+        int pixels = size * scale;
+        // pictures exist for GUI scales 1 to 4; bigger scales stretch the largest one
+        boolean exact = scale <= 4;
+        int picture = exact ? pixels : 120;
+        Identifier id = Identifier.fromNamespaceAndPath("static", "textures/gui/ball_" + picture + ".png");
+        g.pose().pushMatrix();
+        g.pose().scale(1f / scale);
+        g.blit(RenderPipelines.GUI_TEXTURED, id, x * scale, y * scale, 0, 0,
+                pixels, pixels, picture, picture, picture, picture, fade((alpha << 24) | 0xFFFFFF));
+        g.pose().popMatrix();
+    }
+
+    @Override
     public void text(String text, int x, int y, int argb) {
         int color = fade(argb);
         if ((color >>> 24) > 8) {
