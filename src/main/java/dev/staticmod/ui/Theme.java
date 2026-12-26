@@ -12,6 +12,7 @@ public final class Theme {
     public static final int WHITE = 0xFFFFFFFF;
     public static final int GOOD = 0xFF22A865;
     public static final int WARN = 0xFFE09A1E;
+    public static final int DANGER = 0xFFE04848;
 
     public static int PANEL_TOP, PANEL_BOTTOM, GLASS, CARD, TEXT, MUTED, FAINT,
             ACCENT, ACCENT_LIGHT, ACCENT_PALE, ON_ACCENT, TRACK, LINE;

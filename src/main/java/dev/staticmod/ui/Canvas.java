@@ -20,6 +20,9 @@ public interface Canvas {
     /** A square picture ("ball" or "wheel"), in menu units. alpha is 0 to 255. */
     void image(String name, int x, int y, int size, int alpha);
 
+    /** The game's 16 by 16 picture of an item, in menu units. */
+    void item(Object stack, int x, int y);
+
     /** Text in menu units, without a shadow. */
     void text(String text, int x, int y, int argb);
 

@@ -1,7 +1,9 @@
 package dev.staticmod.ui;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Layout, drawing and finger handling of the Static menu. */
 public final class Menu {
@@ -77,6 +79,11 @@ public final class Menu {
     private String toast = "";
     private long now;
     private double marker = -1;
+    private final Map<String, Double> moving = new HashMap<>();
+    private long lastDraw = -1;
+    private long switched = -1000;
+    /** How far things move towards their place this frame, the same at any FPS. */
+    private double glide = 1;
 
     public Menu(Host host, HudEditor.Store store, int tab) {
         this.host = host;
@@ -98,6 +105,8 @@ public final class Menu {
     }
 
     public void draw(Canvas c, int width, int height, long time) {
+        glide = lastDraw < 0 ? 1 : 1 - Math.exp(-Math.max(0, time - lastDraw) / 55.0);
+        lastDraw = time;
         now = time;
         hits.clear();
         Shapes.rect(c, 0, 0, width, height, Theme.BACKDROP);
@@ -158,7 +167,7 @@ public final class Menu {
         sideScroll = Math.max(0, Math.min(sideScroll, sideMax));
         int top = sideTop - (int) Math.round(sideScroll);
         // the blue marker glides to the chosen tab
-        marker = marker < 0 || Math.abs(marker - tab) < 0.03 ? tab : marker + (tab - marker) * 0.4;
+        marker = marker < 0 || Math.abs(marker - tab) < 0.03 ? tab : marker + (tab - marker) * glide;
         c.clip(sideLeft, sideTop, sideRight, sideBottom);
         Shapes.round(c, x + 3, top + (int) Math.round(marker * step) + 1, w - 6, step - 2, 8,
                 Theme.ACCENT_LIGHT, Theme.ACCENT);
@@ -177,25 +186,48 @@ public final class Menu {
         c.unclip();
     }
 
+    /** A number that glides to its target instead of jumping. */
+    private double glide(String key, double target) {
+        Double from = moving.get(key);
+        double value = from == null || Math.abs(target - from) < 0.005 ? target : from + (target - from) * glide;
+        moving.put(key, value);
+        return value;
+    }
+
     private boolean pinned(Row row) {
         return store.get("fav." + row.id(), 0) > 0;
     }
 
-    /** The rows of the open tab. Favorites is put together from whatever is pinned. */
+    private static Row find(String id) {
+        for (Page page : Page.ALL) {
+            for (Row row : page.rows()) {
+                if (row.id().equals(id)) {
+                    return row;
+                }
+            }
+        }
+        throw new IllegalArgumentException(id);
+    }
+
+    /** The rows of the open tab. Home is the banner, two quick rows and whatever is pinned. */
     private List<Row> rows() {
         if (tab > 0) {
             return Page.ALL.get(tab).rows();
         }
-        List<Row> list = new ArrayList<>();
+        Row preset = find("preset");
+        Row layout = find("edit_hud");
+        List<Row> list = new ArrayList<>(List.of(Row.hero(), Row.section("Quick"), preset, layout,
+                Row.section("Pinned")));
+        int before = list.size();
         for (Page page : Page.ALL) {
             for (Row row : page.rows()) {
-                if (row.canPin() && pinned(row)) {
-                    if (list.isEmpty()) {
-                        list.add(Row.section("Pinned"));
-                    }
+                if (row.canPin() && row != preset && row != layout && pinned(row)) {
                     list.add(row);
                 }
             }
+        }
+        if (list.size() == before) {
+            list.add(Row.hint("Tap a star to pin a setting here"));
         }
         return list;
     }
@@ -210,11 +242,6 @@ public final class Menu {
         contentTop = y + 26;
         contentBottom = y + h;
         List<Row> rows = rows();
-        if (rows.isEmpty()) {
-            empty(c, x, contentTop, w, contentBottom - contentTop);
-            maxScroll = 0;
-            return;
-        }
 
         int total = 0;
         for (Row row : rows) {
@@ -226,6 +253,10 @@ public final class Menu {
         c.clip(contentLeft, contentTop, contentRight, contentBottom);
         int rowY = contentTop - (int) Math.round(scroll);
         int cardW = w - 6;
+        double arrived = Math.max(0, Math.min(1, (now - switched) / 180.0));
+        int slide = (int) Math.round((1 - arrived) * (1 - arrived) * 24);
+        int still = x;
+        x += slide;
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
             if (row.kind() == Row.Kind.SECTION) {
@@ -245,15 +276,16 @@ public final class Menu {
                     int top = Math.max(rowY, contentTop);
                     int bottom = Math.min(rowY + row.height(), contentBottom);
                     if (row.canPin() && rowY + 16 > contentTop && rowY < contentBottom) {
-                        hits.add(new Hit(PIN, i, row, x + 4, Math.max(rowY, contentTop), 17,
+                        hits.add(new Hit(PIN, i, row, still + 4, Math.max(rowY, contentTop), 17,
                                 Math.min(rowY + 16, contentBottom) - Math.max(rowY, contentTop)));
                     }
-                    hits.add(new Hit(ROW, i, row, x, top, cardW, bottom - top));
+                    hits.add(new Hit(ROW, i, row, still, top, cardW, bottom - top));
                 }
             }
             rowY += row.height();
         }
         c.unclip();
+        x = still;
 
         if (maxScroll > 0) {
             int track = contentBottom - contentTop;
@@ -263,17 +295,40 @@ public final class Menu {
         }
     }
 
-    private void empty(Canvas c, int x, int y, int w, int h) {
-        Shapes.round(c, x, y, w - 6, h, 9, Theme.CARD);
-        int middle = x + (w - 6) / 2;
-        int top = y + h / 2 - 34;
-        Shapes.circle(c, middle - 18, top, 36, Theme.ACCENT_PALE, Theme.ACCENT_PALE);
-        Shapes.icon(c, Page.ALL.get(0).icon(), middle - 4, top + 14, Theme.ACCENT);
-        Shapes.centered(c, "Nothing pinned yet", middle, top + 44, Theme.TEXT);
-        Shapes.centered(c, Shapes.fit(c, "Tap the star beside a setting", w - 16), middle, top + 57, Theme.MUTED);
+    private void hero(Canvas c, int x, int y, int w) {
+        Shapes.round(c, x, y + 2, w, 66, 11, Theme.ACCENT_LIGHT, Theme.ACCENT);
+        c.image("ball", x + 8, y + 7, 24, 0xFF);
+        c.text("Static", x + 38, y + 10, Theme.ON_ACCENT);
+        c.text(Shapes.fit(c, "Quick settings", w - 46), x + 38, y + 21, Theme.ON_ACCENT & 0xCCFFFFFF);
+        // a dot that breathes, so the page feels alive
+        int glow = 0x40 + (int) (0xBF * (0.5 + 0.5 * Math.sin(now / 400.0)));
+        Shapes.circle(c, x + w - 14, y + 10, 6, (glow << 24) | 0xFFFFFF, (glow << 24) | 0xFFFFFF);
+
+        String[] ids = {"fps", "ping", "time"};
+        String[] names = {"FPS", "Ping", "Time"};
+        int each = (w - 16 - 8) / 3;
+        for (int i = 0; i < 3; i++) {
+            int tx = x + 8 + i * (each + 4);
+            Shapes.round(c, tx, y + 36, each, 28, 7, Theme.CARD);
+            Shapes.centered(c, Shapes.fit(c, host.info(ids[i]), each - 4), tx + each / 2, y + 41, Theme.TEXT);
+            Shapes.centered(c, names[i], tx + each / 2, y + 52, Theme.MUTED);
+        }
     }
 
     private void row(Canvas c, Row row, int x, int y, int w) {
+        if (row.kind() == Row.Kind.HERO) {
+            hero(c, x - 8, y, w + 16);
+            return;
+        }
+        if (row.kind() == Row.Kind.HINT) {
+            Shapes.centered(c, Shapes.fit(c, row.name(), w), x + w / 2, y + 9, Theme.MUTED);
+            return;
+        }
+        // lights up under the finger
+        if (drag == Drag.NONE && pressed != null && pressed.kind() == ROW && pressed.row() == row
+                && (row.kind() == Row.Kind.SWITCH || row.kind() == Row.Kind.BUTTON)) {
+            Shapes.round(c, x - 4, y + 2, w + 8, row.height() - 4, 7, Theme.ACCENT_PALE);
+        }
         if (row.kind() == Row.Kind.COLORS) {
             picker.draw(c, host, x, y, w);
             return;
@@ -307,9 +362,9 @@ public final class Menu {
 
         switch (row.kind()) {
             case SWITCH -> {
-                boolean on = host.value(row.id()) > 0;
-                Shapes.round(c, x + w - 24, y + 7, 24, 13, 7, on ? Theme.ACCENT : Theme.TRACK);
-                Shapes.circle(c, x + w - (on ? 11 : 22), y + 9, 9, Theme.WHITE, Theme.WHITE);
+                double on = glide(row.id(), host.value(row.id()) > 0 ? 1 : 0);
+                Shapes.round(c, x + w - 24, y + 7, 24, 13, 7, Shapes.mix(Theme.TRACK, Theme.ACCENT, on));
+                Shapes.circle(c, x + w - 22 + (int) Math.round(11 * on), y + 9, 9, Theme.WHITE, Theme.WHITE);
             }
             case BUTTON -> {
                 Shapes.round(c, x + w - right, y + 6, right, 15, 7, Theme.ACCENT);
@@ -324,7 +379,8 @@ public final class Menu {
                 int chosen = Math.min(number, row.max()); // -1 means none
                 Shapes.round(c, x, y + 26, each * row.choices().length, 13, 7, Theme.TRACK);
                 if (chosen >= 0) {
-                    Shapes.round(c, x + each * chosen, y + 26, each, 13, 7, Theme.ACCENT);
+                    int at = x + (int) Math.round(each * glide(row.id(), chosen));
+                    Shapes.round(c, at, y + 26, each, 13, 7, Theme.ACCENT);
                 }
                 for (int i = 0; i < row.choices().length; i++) {
                     Shapes.centered(c, Shapes.fit(c, row.choices()[i], each - 4),
@@ -334,6 +390,11 @@ public final class Menu {
             case SLIDER -> {
                 c.text(value, x + w - c.textWidth(value), y + 5, Theme.ACCENT);
                 double share = Math.max(0, Math.min(1, (number - row.min()) / (double) (row.max() - row.min())));
+                if (drag == Drag.SLIDE && pressed != null && pressed.row() == row) {
+                    moving.put(row.id(), share); // under the finger, no delay
+                } else {
+                    share = glide(row.id(), share);
+                }
                 int knob = x + (int) Math.round(share * (w - 11));
                 Shapes.round(c, x, y + 30, w, 5, 3, Theme.TRACK);
                 Shapes.round(c, x, y + 30, knob - x + 6, 5, 3, Theme.ACCENT);
@@ -433,6 +494,8 @@ public final class Menu {
         } else if (hit.kind() == TAB) {
             if (tab != hit.index()) {
                 tab = hit.index();
+                switched = now;
+                moving.clear();
                 scroll = 0;
                 toastUntil = 0;
                 host.tabChanged(tab);

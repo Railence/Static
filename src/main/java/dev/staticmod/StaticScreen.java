@@ -18,7 +18,7 @@ class StaticScreen extends Screen implements Menu.Host {
     StaticScreen(Screen parent) {
         super(Component.literal("Static"));
         this.parent = parent;
-        this.menu = new Menu(this, Settings.INSTANCE, (int) Settings.INSTANCE.get("menu.tab", 1));
+        this.menu = new Menu(this, Settings.INSTANCE, (int) Settings.INSTANCE.get("menu.tab", 0));
     }
 
     /** No blur or darkening: what is behind stays visible through the glass menu. */
@@ -84,6 +84,9 @@ class StaticScreen extends Screen implements Menu.Host {
             case "status" -> Touch.detected ? "Touch on" : Touch.connected ? "Touch ready" : "Touch off";
             case "version" -> FabricLoader.getInstance().getModContainer("static")
                     .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("?");
+            case "fps" -> Integer.toString(minecraft.getFps());
+            case "ping" -> GameHud.ping(minecraft);
+            case "time" -> GameHud.time();
             default -> "";
         };
     }

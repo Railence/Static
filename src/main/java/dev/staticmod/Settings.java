@@ -7,6 +7,8 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Properties;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -16,6 +18,8 @@ final class Settings implements HudEditor.Store {
 
     private final Path file = FabricLoader.getInstance().getConfigDir().resolve("static.properties");
     private final Properties properties = new Properties();
+    /** Parsed values, because the ball and HUD ask for them every frame. */
+    private final Map<String, Double> numbers = new HashMap<>();
 
     private Settings() {
         if (Files.exists(file)) {
@@ -44,17 +48,30 @@ final class Settings implements HudEditor.Store {
 
     @Override
     public double get(String key, double fallback) {
-        try {
-            double value = Double.parseDouble(properties.getProperty(key, Double.toString(fallback)));
-            return Double.isFinite(value) ? value : fallback;
-        } catch (NumberFormatException e) {
+        Double known = numbers.get(key);
+        if (known != null) {
+            return known;
+        }
+        String text = properties.getProperty(key);
+        if (text == null) {
             return fallback;
         }
+        try {
+            double value = Double.parseDouble(text);
+            if (Double.isFinite(value)) {
+                numbers.put(key, value);
+                return value;
+            }
+        } catch (NumberFormatException e) {
+            // a hand-edited file; use the normal value
+        }
+        return fallback;
     }
 
     @Override
     public void set(String key, double value) {
         properties.setProperty(key, Double.toString(value));
+        numbers.remove(key);
     }
 
     @Override

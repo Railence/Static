@@ -1,6 +1,6 @@
 package dev.staticmod.ui;
 
-/** Drag boxes to choose where HUD items will sit. The items themselves come later. */
+/** Drag boxes to choose where HUD items sit. */
 public final class HudEditor {
     public interface Store {
         double get(String key, double fallback);
@@ -30,12 +30,12 @@ public final class HudEditor {
         screenH = height;
         Shapes.rect(c, 0, 0, width, height, 0x40102B55);
 
+        int style = (int) store.get("hud.style", 0);
         for (int i = 0; i < Hud.KEYS.length; i++) {
             boxes[i] = Hud.box(c, store, i, Hud.SAMPLES[i], width, height);
             int[] b = boxes[i];
-            Shapes.round(c, b[0], b[1], b[2], b[3], 5, held == i ? 0xF2FFFFFF : 0xC8FFFFFF);
-            Shapes.outline(c, b[0], b[1], b[2], b[3], 5, held == i ? Theme.ACCENT : Theme.ACCENT_LIGHT);
-            c.text(Hud.SAMPLES[i], b[0] + 6, b[1] + 4, 0xFF132849);
+            Hud.item(c, style, i, Hud.SAMPLES[i], b);
+            Shapes.outline(c, b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2, 7, held == i ? Theme.ACCENT : Theme.EDGE);
         }
 
         int w = 210;
@@ -71,7 +71,7 @@ public final class HudEditor {
         }
         int w = boxes[held][2];
         double shareX = (x - grabX - 4) / Math.max(1, screenW - w - 8);
-        double shareY = (y - grabY - 4) / Math.max(1, screenH - Hud.HEIGHT - 8);
+        double shareY = (y - grabY - 4) / Math.max(1, screenH - boxes[held][3] - 8);
         store.set("hud." + Hud.KEYS[held] + ".x", Math.max(0, Math.min(1, shareX)));
         store.set("hud." + Hud.KEYS[held] + ".y", Math.max(0, Math.min(1, shareY)));
     }

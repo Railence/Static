@@ -2,6 +2,8 @@ package dev.staticmod;
 
 import dev.staticmod.ui.Hud;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -9,10 +11,16 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 
-/** Gathers the text for the HUD items that are switched on. */
+/** Gathers what the switched-on HUD items show. */
 final class GameHud {
     private static final EquipmentSlot[] ARMOR =
             {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+    /** Reading the game five times a second is enough; doing it every frame only costs FPS. */
+    private static final long REFRESH_MS = 200;
+
+    private static final Hud.Info[] INFOS = new Hud.Info[Hud.KEYS.length];
+    private static long next;
+    private static boolean any;
 
     private GameHud() {
     }
@@ -20,52 +28,72 @@ final class GameHud {
     static void draw(Minecraft client, GuiGraphicsExtractor graphics) {
         LocalPlayer player = client.player;
         if (player == null) {
+            next = 0;
             return;
         }
-        String[] texts = new String[Hud.KEYS.length];
-        boolean any = false;
-        for (int i = 0; i < Hud.KEYS.length; i++) {
-            if (Settings.INSTANCE.get("hud." + Hud.KEYS[i] + ".on", 0) > 0) {
-                texts[i] = text(client, player, Hud.KEYS[i]);
-                any |= texts[i] != null;
+        long now = System.currentTimeMillis();
+        if (now >= next || next - now > REFRESH_MS) {
+            next = now + REFRESH_MS;
+            any = false;
+            for (int i = 0; i < Hud.KEYS.length; i++) {
+                INFOS[i] = Settings.INSTANCE.get("hud." + Hud.KEYS[i] + ".on", 0) > 0
+                        ? info(client, player, Hud.KEYS[i]) : null;
+                any |= INFOS[i] != null;
             }
         }
         if (any) {
-            Hud.draw(new McCanvas(graphics), Settings.INSTANCE, texts, graphics.guiWidth(), graphics.guiHeight());
+            Hud.draw(new McCanvas(graphics), Settings.INSTANCE, INFOS, graphics.guiWidth(), graphics.guiHeight());
         }
     }
 
-    private static String text(Minecraft client, LocalPlayer player, String key) {
+    static String time() {
+        LocalTime now = LocalTime.now();
+        int hour = now.getHour();
+        int minute = now.getMinute();
+        return (hour < 10 ? "0" : "") + hour + (minute < 10 ? ":0" : ":") + minute;
+    }
+
+    /** "42 ms", or "-" when there is no server to ask. */
+    static String ping(Minecraft client) {
+        LocalPlayer player = client.player;
+        PlayerInfo info = player == null || client.getConnection() == null ? null
+                : client.getConnection().getPlayerInfo(player.getUUID());
+        return info == null ? "-" : info.getLatency() + " ms";
+    }
+
+    private static Hud.Info info(Minecraft client, LocalPlayer player, String key) {
         switch (key) {
             case "fps":
-                return client.getFps() + " FPS";
+                int fps = client.getFps();
+                return new Hud.Info(fps + " FPS", null, fps < 25);
             case "coords":
-                return "X " + (int) Math.floor(player.getX()) + "  Y " + (int) Math.floor(player.getY())
-                        + "  Z " + (int) Math.floor(player.getZ());
+                return Hud.Info.text((int) Math.floor(player.getX()) + "  " + (int) Math.floor(player.getY())
+                        + "  " + (int) Math.floor(player.getZ()));
             case "direction":
                 String name = player.getDirection().getName();
-                return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+                return Hud.Info.text(Character.toUpperCase(name.charAt(0)) + name.substring(1));
             case "clock":
-                LocalTime now = LocalTime.now();
-                return String.format("%02d:%02d", now.getHour(), now.getMinute());
+                return Hud.Info.text(time());
             case "ping":
-                PlayerInfo info = client.getConnection() == null ? null
-                        : client.getConnection().getPlayerInfo(player.getUUID());
-                return info == null ? null : info.getLatency() + " ms";
+                String ping = ping(client);
+                return ping.equals("-") ? null : Hud.Info.text(ping);
             case "armor":
-                int left = 0;
-                int most = 0;
+                List<Hud.Gear> worn = new ArrayList<>();
                 for (EquipmentSlot slot : ARMOR) {
                     ItemStack piece = player.getItemBySlot(slot);
                     if (piece.isDamageableItem()) {
-                        most += piece.getMaxDamage();
-                        left += piece.getMaxDamage() - piece.getDamageValue();
+                        worn.add(new Hud.Gear(piece, left(piece), ""));
                     }
                 }
-                return most == 0 ? null : "Armor " + Math.round(100f * left / most) + "%";
+                return worn.isEmpty() ? null : Hud.Info.gear(worn.toArray(Hud.Gear[]::new));
             default:
                 ItemStack held = player.getMainHandItem();
-                return held.isDamageableItem() ? "Tool " + (held.getMaxDamage() - held.getDamageValue()) : null;
+                return held.isDamageableItem() ? Hud.Info.gear(new Hud.Gear(held, left(held),
+                        Integer.toString(held.getMaxDamage() - held.getDamageValue()))) : null;
         }
+    }
+
+    private static double left(ItemStack stack) {
+        return 1 - stack.getDamageValue() / (double) stack.getMaxDamage();
     }
 }

@@ -7,9 +7,9 @@ import java.util.List;
 /** Every tab of the menu and what is on it. */
 public record Page(String name, String about, String[] icon, List<Row> rows) {
     static final List<Page> ALL = List.of(
-        new Page("Favorites", "Your pinned settings", new String[] {
-            "....#....", "....#....", "...###...", "#########", ".#######.",
-            "..#####..", "..##.##..", ".##...##.", "........."}, List.of()),
+        new Page("Home", "Quick things first", new String[] {
+            "....#....", "...###...", "..#####..", ".#######.", "#########",
+            ".##...##.", ".##...##.", ".##...##.", "........."}, List.of()),
         new Page("Video", "Looks and speed", new String[] {
             "#########", "#.......#", "#.......#", "#.......#", "#.......#",
             "#########", "....#....", "..#####..", "........."}, List.of(
@@ -38,6 +38,7 @@ public record Page(String name, String about, String[] icon, List<Row> rows) {
             ".........", "#.......#", "#.......#", "###...###"}, List.of(
             section("Layout"),
             button("edit_hud", "Edit layout", "Drag items around", "Open"),
+            choice("hud.style", "Style", "How the boxes look", "Glass", "Solid", "Clear"),
             section("Show"),
             toggle("hud.fps.on", "FPS", "Frames per second"),
             toggle("hud.coords.on", "Coordinates", "Where you are"),

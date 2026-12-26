@@ -91,6 +91,9 @@ public class Preview {
                     : "fk<>".indexOf(c) >= 0 ? 5 : 6;
         }
 
+        public void item(Object stack, int x, int y) {
+        }
+
         public int textWidth(String text) {
             return text.chars().map(c -> advance((char) c)).sum();
         }
@@ -133,6 +136,9 @@ public class Preview {
                 case "resolution" -> "50%";
                 case "version" -> "0.7.0";
                 case "key" -> "Right Shift";
+                case "fps" -> "60";
+                case "ping" -> "42 ms";
+                case "time" -> "20:15";
                 default -> "";
             };
         }
@@ -168,7 +174,7 @@ public class Preview {
     public static void main(String[] args) throws Exception {
         new File("out").mkdirs();
         atlas = ImageIO.read(new File("../src/main/resources/assets/static/textures/gui/shapes.png"));
-        String[] names = {"favorites", "video", "controls", "hud", "sound", "menu", "ball"};
+        String[] names = {"home", "video", "controls", "hud", "sound", "menu", "ball"};
         // 585x270 is a 2340x1080 phone at 50% resolution; 320x240 is Minecraft's smallest
         for (int[] size : new int[][] {{585, 270}, {320, 240}}) {
             for (int tab = 0; tab < names.length; tab++) {
@@ -199,14 +205,20 @@ public class Preview {
         menu.move(302, top - 20);
         menu.up(302, top - 20);
         check(host.values.get("render") == render, "scrolling over a slider does not change it");
-        tap(menu, 100, 39 + 2 + 10);                    // Favorites tab
-        check(menu.tab() == 0, "Favorites tab opens");
+        tap(menu, 100, 39 + 2 + 10);                    // Home tab
+        check(menu.tab() == 0, "Home tab opens");
         render(menu, 585, 270, 2000);
         save(render(menu, 585, 270, 2100), "out/585-pinned");
-        tap(menu, 300, top + 33);
-        check(host.values.get("render") != render, "a pinned slider works in Favorites");
+        // Home: banner 72, section 16, preset 43, layout button 27, section 16, then pins
+        int content = 7 + 32 + 26;
+        menu.wheel(-20);
+        render(menu, 585, 270, 2150);
+        int bottom = 7 + 32 + 256 - 38;
+        int pinnedTop = bottom - 4 - 40;
+        tap(menu, 300, pinnedTop + 33);
+        check(host.values.get("render") != render, "a pinned slider works on Home");
         render(menu, 585, 270, 2200);
-        tap(menu, 183 + 8 + 3, top + 6);
+        tap(menu, 183 + 8 + 3, pinnedTop + 6);
         check(pins.map.get("fav.render") == 0, "star unpins");
         render(menu, 585, 270, 2300);
         int step = Math.max(21, (256 - 38 - 4) / 7);
@@ -239,6 +251,16 @@ public class Preview {
         editor.down(331, 135 + 14);
         editor.up(331, 135 + 14);
         check(done[0], "Done leaves the editor");
+        for (int style = 0; style < 3; style++) {
+            Memory look = new Memory();
+            look.set("hud.style", style);
+            Screen hud = new Screen(585, 270, 2);
+            Hud.draw(hud, look, new Hud.Info[] {Hud.Info.text("60 FPS"), Hud.Info.text("120  64  -30"),
+                    Hud.Info.text("North"), Hud.Info.text("20:15"), Hud.Info.text("42 ms"),
+                    Hud.Info.gear(new Hud.Gear(null, 1, ""), new Hud.Gear(null, 0.4, ""), new Hud.Gear(null, 0.1, "")),
+                    Hud.Info.gear(new Hud.Gear(null, 0.6, "120"))}, 585, 270);
+            save(hud, "out/585-hud" + style);
+        }
 
         // colours: pick black, then drag on the wheel
         Host painter = new Host();

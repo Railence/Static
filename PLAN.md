@@ -81,6 +81,7 @@ Note: on servers, the server limits render and simulation distance.
 - 0.6.1: tap to use and hold to break while finger input is on, follows DroidBridge gesture setting (TapGestures.java). Tested OK.
 - 0.7.0: new light blue glass menu (ui/ package, plain Java), 8 tabs, HUD layout editor frame, shared settings, tapping/camera only on DroidBridge. Preview and checks: tools/Preview.java. On device: 3-4 fps with the menu open, dark outside a world.
 - 0.7.1: corners come from textures/gui/shapes.png (ui/Atlas.java, tools/MakeAtlas.java) instead of ~8000 fills per frame; panorama behind the menu outside a world. Not yet tested.
+- 1.0.0: Home tab (banner with live FPS/ping/time), new HUD (icons, item durability bars, Glass/Solid/Clear styles), menu animations, HUD refresh 5x a second and cached settings. User skipped the long play test.
 - 0.9.1: trimmed to 7 tabs for quick access (user: only settings worth changing fast). Do not add rarely used settings.
 - 0.9.0: 10 tabs (ui/Page.java), every row works (GameOptions.java), star pinning, HUD items in game (GameHud.java), ball settings, FPS presets. Not yet tested.
 - 0.8.0: user's own logo (branding/logo-source.png) on a round ball and mod icon; primary/secondary colours with wheel; menu move/resize screen. Not yet tested.

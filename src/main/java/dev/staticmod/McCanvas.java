@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 
 /** Draws the menu with Minecraft's own graphics. */
 final class McCanvas implements Canvas {
@@ -76,6 +77,13 @@ final class McCanvas implements Canvas {
         g.blit(RenderPipelines.GUI_TEXTURED, id, x * scale, y * scale, 0, 0,
                 pixels, pixels, picture, picture, picture, picture, fade((alpha << 24) | 0xFFFFFF));
         g.pose().popMatrix();
+    }
+
+    @Override
+    public void item(Object stack, int x, int y) {
+        if (stack instanceof ItemStack item) {
+            g.item(item, x, y);
+        }
     }
 
     @Override
