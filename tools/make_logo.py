@@ -23,7 +23,7 @@ ball = logo.copy()
 ImageDraw.Draw(ball).ellipse((0, 0, 1023, 1023), outline=(70, 90, 125, 255), width=22)
 ball.putalpha(circle_mask(1024))
 ball.resize((512, 512), Image.LANCZOS).save(ROOT / "branding/Static ball.png")
-for size in (18, 30, 36, 54, 60, 72, 90, 120):
+for size in sorted({base * s for base in (18, 24, 30, 36, 44) for s in (1, 2, 3, 4)}):
     ball.resize((size, size), Image.LANCZOS).save(gui / f"ball_{size}.png")
 logo.resize((256, 256), Image.LANCZOS).save(gui.parent.parent / "icon.png")
 

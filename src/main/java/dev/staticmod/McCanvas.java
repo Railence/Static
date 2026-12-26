@@ -1,5 +1,7 @@
 package dev.staticmod;
 
+import java.util.HashMap;
+import java.util.Map;
 import dev.staticmod.ui.Atlas;
 import dev.staticmod.ui.Canvas;
 import net.minecraft.client.Minecraft;
@@ -12,6 +14,7 @@ final class McCanvas implements Canvas {
     private static final Identifier SHAPES =
             Identifier.fromNamespaceAndPath("static", "textures/gui/shapes.png");
 
+    private static final Map<String, Identifier> PICTURES = new HashMap<>();
     private final GuiGraphicsExtractor g;
     private final int scale;
     private final double opacity;
@@ -66,7 +69,8 @@ final class McCanvas implements Canvas {
         int pixels = size * scale;
         // pictures exist for GUI scales 1 to 4; bigger scales stretch the largest one
         int picture = size * Math.min(scale, 4);
-        Identifier id = Identifier.fromNamespaceAndPath("static", "textures/gui/" + name + "_" + picture + ".png");
+        Identifier id = PICTURES.computeIfAbsent(name + "_" + picture,
+                key -> Identifier.fromNamespaceAndPath("static", "textures/gui/" + key + ".png"));
         g.pose().pushMatrix();
         g.pose().scale(1f / scale);
         g.blit(RenderPipelines.GUI_TEXTURED, id, x * scale, y * scale, 0, 0,

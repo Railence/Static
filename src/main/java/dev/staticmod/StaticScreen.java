@@ -2,6 +2,7 @@ package dev.staticmod;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.staticmod.ui.Menu;
+import dev.staticmod.ui.Theme;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -69,22 +70,13 @@ class StaticScreen extends Screen implements Menu.Host {
 
     @Override
     public int value(String id) {
-        return switch (id) {
-            case "render" -> minecraft.options.renderDistance().get();
-            case "sim" -> minecraft.options.simulationDistance().get();
-            default -> (int) Math.round(minecraft.options.gamma().get() * 100);
-        };
+        return GameOptions.value(minecraft, id);
     }
 
     /** Called when the finger lifts, so the world reloads only once. */
     @Override
     public void change(String id, int value) {
-        switch (id) {
-            case "render" -> minecraft.options.renderDistance().set(value);
-            case "sim" -> minecraft.options.simulationDistance().set(value);
-            default -> minecraft.options.gamma().set(value / 100.0);
-        }
-        minecraft.options.save();
+        GameOptions.change(minecraft, id, value);
     }
 
     @Override
@@ -114,6 +106,14 @@ class StaticScreen extends Screen implements Menu.Host {
             minecraft.gui.setScreen(new HudEditScreen(this));
         } else if (id.equals("resize")) {
             minecraft.gui.setScreen(new ResizeScreen(this));
+        } else if (id.equals("ball_reset")) {
+            StaticClient.ball.resetPosition();
+        } else if (id.equals("reset_colors")) {
+            Settings.INSTANCE.color(0, Theme.DEFAULT_PRIMARY);
+            Settings.INSTANCE.color(1, Theme.DEFAULT_SECONDARY);
+            Settings.INSTANCE.save();
+        } else if (id.startsWith("preset_")) {
+            GameOptions.preset(minecraft, id);
         }
     }
 

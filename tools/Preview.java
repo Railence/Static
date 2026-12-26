@@ -117,10 +117,11 @@ public class Preview {
     }
 
     static final class Host implements Menu.Host {
-        final Map<String, Integer> values = new HashMap<>(Map.of("render", 12, "sim", 8, "bright", 50));
+        final Map<String, Integer> values = new HashMap<>(Map.of("render", 12, "sim", 8, "bright", 50,
+                "fov", 70, "bob", 1, "clouds", 2, "ball.size", 1, "ball.opacity", 65));
         final java.util.List<String> log = new ArrayList<>();
 
-        public int value(String id) { return values.get(id); }
+        public int value(String id) { return values.getOrDefault(id, 0); }
         public void change(String id, int v) { values.put(id, v); log.add(id + "=" + v); }
         public String info(String id) {
             return switch (id) {
@@ -167,7 +168,7 @@ public class Preview {
     public static void main(String[] args) throws Exception {
         new File("out").mkdirs();
         atlas = ImageIO.read(new File("../src/main/resources/assets/static/textures/gui/shapes.png"));
-        String[] names = {"favorites", "video", "touch", "ball", "hud", "comfort", "launcher", "menu"};
+        String[] names = {"favorites", "video", "controls", "hud", "boost", "sound", "misc", "extras", "menu", "ball"};
         // 585x270 is a 2340x1080 phone at 50% resolution; 320x240 is Minecraft's smallest
         for (int[] size : new int[][] {{585, 270}, {320, 240}}) {
             for (int tab = 0; tab < names.length; tab++) {
@@ -181,43 +182,41 @@ public class Preview {
 
         // finger checks on the phone size: panel x=77 y=7 w=430 h=256, page starts at x=183 y=39
         Host host = new Host();
-        Menu menu = new Menu(host, new Memory(), 1);
+        Memory pins = new Memory();
+        Menu menu = new Menu(host, pins, 1);
         render(menu, 585, 270, 0);
         render(menu, 585, 270, 1000);
-        int top = 7 + 32 + 26;
-        tap(menu, 400, top + 16 + 33);          // right of middle of the first slider track
-        check(host.values.get("render") > 14, "tapping a slider track sets it: " + host.values.get("render"));
-        int before = host.values.get("sim");
-        menu.down(250, top + 16 + 40 + 33);
-        menu.move(330, top + 16 + 40 + 34);
-        check(host.values.get("sim") == before, "slider waits for the finger to lift");
-        menu.up(490, top + 16 + 40 + 34);
-        menu.down(250, top + 16 + 40 + 33);
-        menu.move(600, top + 16 + 40 + 34);
-        menu.up(600, top + 16 + 40 + 34);
-        check(host.values.get("sim") == 32, "dragging past the end gives the maximum");
-        int bright = host.values.get("bright");
-        menu.down(250, top + 16 + 80 + 33);     // swipe up, starting on a slider
-        menu.move(252, top + 16 + 20);
-        menu.up(252, top + 16 + 20);
-        check(host.values.get("bright") == bright, "scrolling over a slider does not change it");
-        save(render(menu, 585, 270, 2000), "out/585-video-scrolled");
-        menu.wheel(100);
+        int top = 7 + 32 + 26 + 16;
+        tap(menu, 400, top + 33);                       // field of view slider
+        check(host.values.get("fov") > 70, "tapping a slider sets it: " + host.values.get("fov"));
+        tap(menu, 183 + 8 + 296 - 12, top + 40 + 40 + 13);   // view bobbing switch
+        check(host.values.get("bob") == 0, "tapping a switch flips it");
+        tap(menu, 183 + 8 + 3, top + 6);                // star of the first row
+        check(pins.map.get("fav.fov") == 1, "star pins a setting");
+        int fov = host.values.get("fov");
+        menu.down(300, top + 33);
+        menu.move(302, top - 40);
+        menu.up(302, top - 40);
+        check(host.values.get("fov") == fov, "scrolling over a slider does not change it");
+        tap(menu, 100, 39 + 2 + 10);                    // Favorites tab
+        check(menu.tab() == 0, "Favorites tab opens");
         render(menu, 585, 270, 2000);
-        host.log.clear();
-        menu.down(300, top + 180);
-        menu.move(300, top - 400);
-        menu.up(300, top - 400);
-        render(menu, 585, 270, 2000);
-        tap(menu, 300, 7 + 256 - 20);           // a row at the bottom of the list
-        save(render(menu, 585, 270, 2100), "out/585-toast");
-        check(host.log.isEmpty(), "unfinished rows do nothing");
-        tap(menu, 100, 39 + 4 * 26 + 14);       // fifth tab
-        check(menu.tab() == 4 && host.log.contains("tab 4"), "tab changes: " + menu.tab());
-        render(menu, 585, 270, 3000);
-        render(menu, 585, 270, 3000);
-        tap(menu, 300, top + 16 + 13);
-        check(host.log.contains("press edit_hud"), "Edit layout opens the HUD editor");
+        save(render(menu, 585, 270, 2100), "out/585-pinned");
+        tap(menu, 300, top + 33);
+        check(host.values.get("fov") != fov, "a pinned slider works in Favorites");
+        render(menu, 585, 270, 2200);
+        tap(menu, 183 + 8 + 3, top + 6);
+        check(pins.map.get("fav.fov") == 0, "star unpins");
+        menu.down(100, 230);                            // swipe the tab list up
+        menu.move(100, 40);
+        menu.up(100, 40);
+        render(menu, 585, 270, 2300);
+        tap(menu, 100, 7 + 256 - 14);
+        check(menu.tab() == 9, "the last tab can be reached: " + menu.tab());
+        render(menu, 585, 270, 2400);
+        render(menu, 585, 270, 2500);
+        tap(menu, 183 + 8 + 3 * 74 + 20, top + 32);     // Size: Huge
+        check(host.values.get("ball.size") == 3, "choice can be tapped");
         tap(menu, 77 + 430 - 18, 7 + 16);
         check(host.log.contains("close"), "close button works");
 
@@ -244,7 +243,7 @@ public class Preview {
 
         // colours: pick black, then drag on the wheel
         Host painter = new Host();
-        Menu colours = new Menu(painter, new Memory(), 7);
+        Menu colours = new Menu(painter, new Memory(), 8);
         render(colours, 585, 270, 0);
         render(colours, 585, 270, 1000);
         tap(colours, 191 + 19 + 8, 65 + 16 + 36);
@@ -280,15 +279,15 @@ public class Preview {
         check(memory.map.get("menu.x") == 0 && memory.map.get("menu.y") == 0, "menu can be moved, and stops at the edge");
         memory.set("menu.w", 10);
         memory.set("menu.h", 10);
-        save(render(new Menu(new Host(), memory, 7), 585, 270, 0), "out/585-smallest");
+        save(render(new Menu(new Host(), memory, 8), 585, 270, 0), "out/585-smallest");
         resizer.draw(resize, 585, 270);
         resizer.down(140 + 39, 95 + 8);
         resizer.up(140 + 39, 95 + 8);
         check(finished[0], "Done leaves the resize screen");
 
         Screen ball = new Screen(120, 60, 2);
-        BallArt.draw(ball, 15, 15, 30, false, false);
-        BallArt.draw(ball, 70, 15, 30, true, false);
+        BallArt.draw(ball, 15, 15, 30, false, 65);
+        BallArt.draw(ball, 70, 15, 30, true, 100);
         save(ball, "out/ball");
     }
 }

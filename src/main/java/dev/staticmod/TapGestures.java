@@ -16,8 +16,6 @@ import net.minecraft.client.Minecraft;
 final class TapGestures {
     private static final Path PREFS = Path.of(
             "/data/data/ca.dnamobile.droidbridgelauncher/shared_prefs/java_launcher_touch_controls.xml");
-    /** Android's usual long press time. */
-    private static final long HOLD_MILLIS = 400;
     /** How far a finger may wobble, as a part of the screen height (about Android's 8dp). */
     private static final double SLOP = 0.022;
 
@@ -27,6 +25,11 @@ final class TapGestures {
     private long downTime;
     private double downX;
     private double downY;
+
+    /** Android's usual long press time is the default. */
+    private static long holdMillis() {
+        return (long) Settings.INSTANCE.get("hold", 400);
+    }
 
     void down(double x, double y) {
         active = enabled();
@@ -45,7 +48,7 @@ final class TapGestures {
             moved = true;
             release(); // same as the launcher: sliding away stops breaking
         }
-        if (!moved && held == null && System.currentTimeMillis() - downTime >= HOLD_MILLIS) {
+        if (!moved && held == null && System.currentTimeMillis() - downTime >= holdMillis()) {
             held = KeyMappingHelper.getBoundKeyOf(client.options.keyAttack);
             KeyMapping.set(held, true);
             KeyMapping.click(held);
@@ -54,7 +57,7 @@ final class TapGestures {
 
     /** The finger was lifted. */
     void up(Minecraft client) {
-        if (active && !moved && held == null && System.currentTimeMillis() - downTime < HOLD_MILLIS) {
+        if (active && !moved && held == null && System.currentTimeMillis() - downTime < holdMillis()) {
             InputConstants.Key use = KeyMappingHelper.getBoundKeyOf(client.options.keyUse);
             KeyMapping.set(use, true);
             KeyMapping.click(use);

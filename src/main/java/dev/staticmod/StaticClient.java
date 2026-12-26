@@ -16,6 +16,7 @@ import net.minecraft.resources.Identifier;
 public class StaticClient implements ClientModInitializer {
     static KeyMapping openKey;
     public static PlayTouch controls;
+    static FloatingBall ball;
 
     @Override
     public void onInitializeClient() {
@@ -25,7 +26,7 @@ public class StaticClient implements ClientModInitializer {
                 new KeyMapping("key.static.open", InputConstants.KEY_RSHIFT, category));
 
         Touch.start();
-        FloatingBall ball = new FloatingBall();
+        ball = new FloatingBall();
         controls = new PlayTouch(ball);
 
         // Keybind while playing
@@ -44,6 +45,7 @@ public class StaticClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("static", "ball"), (graphics, delta) -> {
             Minecraft client = Minecraft.getInstance();
             if (client.gui.screen() == null) {
+                GameHud.draw(client, graphics);
                 ball.draw(graphics, graphics.guiWidth(), graphics.guiHeight(), true);
             }
         });
