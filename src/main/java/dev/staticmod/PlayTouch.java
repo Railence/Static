@@ -14,6 +14,7 @@ public final class PlayTouch {
     private final Set<Long> known = new HashSet<>();
     private long ballFinger = -1;
     private long lookFinger = -1;
+    private final TapGestures gestures = new TapGestures();
     private double lastX;
     private double lastY;
     private long lastTouch;
@@ -69,6 +70,7 @@ public final class PlayTouch {
             known.addAll(present);
             ballFinger = -1;
             lookFinger = -1;
+            gestures.cancel();
             moveX = 0;
             moveY = 0;
             ball.stopTouch();
@@ -84,6 +86,7 @@ public final class PlayTouch {
         }
         if (lookFinger != -1 && !present.contains(lookFinger)) {
             lookFinger = -1;
+            gestures.up(client);
         }
 
         for (Touch.Finger finger : fingers) {
@@ -102,6 +105,7 @@ public final class PlayTouch {
                     lookFinger = finger.serial();
                     lastX = finger.x();
                     lastY = finger.y();
+                    gestures.down(finger.x(), finger.y());
                 }
             }
             if (finger.serial() == ballFinger) {
@@ -110,6 +114,7 @@ public final class PlayTouch {
                 look(client, finger.x() - lastX, finger.y() - lastY);
                 lastX = finger.x();
                 lastY = finger.y();
+                gestures.move(client, finger.x(), finger.y(), (double) width / height);
             }
         }
         known.clear();
