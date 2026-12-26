@@ -18,6 +18,8 @@ public final class PlayTouch {
     private double lastY;
     private long lastTouch;
     private boolean tapped;
+    private double moveX;
+    private double moveY;
 
     PlayTouch(FloatingBall ball) {
         this.ball = ball;
@@ -32,6 +34,19 @@ public final class PlayTouch {
         boolean result = tapped;
         tapped = false;
         return result;
+    }
+
+    /** Whole pixels of looking since the last frame. The rest is kept for later. */
+    public double takeMoveX() {
+        double whole = (long) moveX;
+        moveX -= whole;
+        return whole;
+    }
+
+    public double takeMoveY() {
+        double whole = (long) moveY;
+        moveY -= whole;
+        return whole;
     }
 
     /** Called once every frame. */
@@ -54,6 +69,8 @@ public final class PlayTouch {
             known.addAll(present);
             ballFinger = -1;
             lookFinger = -1;
+            moveX = 0;
+            moveY = 0;
             ball.stopTouch();
             return;
         }
@@ -77,6 +94,10 @@ public final class PlayTouch {
                 if (ballFinger == -1 && ball.onBall(px, py, width, height)) {
                     ballFinger = finger.serial();
                     ball.grab(px, py, width, height);
+                } else if (onHotbar(px, py, width, height)) {
+                    // DroidBridge's own hotbar tapping is off in this mode, so do it here
+                    int slot = (int) Math.floor((px - (width / 2 - 90)) / 20);
+                    client.player.getInventory().setSelectedSlot(Math.max(0, Math.min(8, slot)));
                 } else if (lookFinger == -1) {
                     lookFinger = finger.serial();
                     lastX = finger.x();
@@ -95,11 +116,13 @@ public final class PlayTouch {
         known.addAll(present);
     }
 
-    /** Turns the camera like a mouse would, using the game's sensitivity setting. */
+    private static boolean onHotbar(double px, double py, int width, int height) {
+        return px >= width / 2 - 91 && px < width / 2 + 91 && py >= height - 23;
+    }
+
+    /** Collects finger movement in screen pixels, the same unit a mouse reports. */
     private void look(Minecraft client, double shareX, double shareY) {
-        double s = client.options.sensitivity().get() * 0.6 + 0.2;
-        double scale = s * s * s * 8.0;
-        client.player.turn(shareX * client.getWindow().getScreenWidth() * scale,
-                shareY * client.getWindow().getScreenHeight() * scale);
+        moveX += shareX * client.getWindow().getScreenWidth();
+        moveY += shareY * client.getWindow().getScreenHeight();
     }
 }

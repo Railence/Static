@@ -70,6 +70,8 @@ Note: on servers, the server limits render and simulation distance.
 - 0.5.0 tested: direct touch works. Bugs: camera moved with ball, camera glitchy, ball grabbed by a passing look finger.
 - 0.5.1: Static steers the camera itself from the fingers (mixin on MouseHandler: handleAccumulatedMovement, turnPlayer). Ball only grabbed by a finger that lands on it; multi-touch. NOT yet tested.
 - Versions: x.y.Z = bug fix, x.Y.0 = new feature. Goal 1.0.0: playable, a few features, no known bugs.
-- Next: test 0.5.1, then Stage 3 (video sliders), 4 (ball settings), 5 (HUD), 6 (comfort), 7 (polish).
+- 0.5.1 tested: works well, but tapping the hotbar did nothing.
+- 0.5.2: hotbar tapping added; finger look goes through vanilla mouse movement. NOT yet tested.
+- Next: test 0.5.2, then Stage 3 (video sliders), 4 (ball settings), 5 (HUD), 6 (comfort), 7 (polish).
 - Later idea: a Horizon PE (Rust) version.
 - User: beginner; simple English, one question at a time.
