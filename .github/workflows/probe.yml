@@ -24,11 +24,20 @@ jobs:
               except Exception: pass
           note("jars=%d hits=%s" % (len(jars), hit[:3]))
           if hit:
-              def javap(*a): return subprocess.run(["javap","-p","-cp",hit[0],*a],capture_output=True,text=True).stdout
-              note("".join(l for l in javap("net.minecraft.client.MouseHandler").splitlines(True) if "(" in l))
-              note("".join(l for l in javap("net.minecraft.world.entity.Entity").splitlines(True) if " turn(" in l))
-              code = javap("-c","net.minecraft.client.MouseHandler")
-              a = code.find("void handleAccumulatedMovement();\n")
-              note("\n".join(l.split("// ")[1] for l in code[a:code.find("\n\n",a)].splitlines() if "// " in l))
+              def javap(*a): return subprocess.run(["javap","-cp",hit[0],*a],capture_output=True,text=True).stdout
+              import re
+              def short(t): return re.sub(r"(net\.minecraft|com\.mojang|java\.lang|java\.util)\.", "", t).replace("public ","")
+              o = javap("net.minecraft.client.Options")
+              note(short("".join(l for l in o.splitlines(True) if "OptionInstance" in l and "(" in l)))
+              names = zipfile.ZipFile(hit[0]).namelist()
+              note(" ".join(n for n in names if n.split("/")[-1] in ("ParticleStatus.class","CloudStatus.class","AttackIndicatorStatus.class","SoundSource.class","CameraType.class","DeltaTracker.class")))
+              for c, keys in [("net.minecraft.client.Minecraft", ("getFps","getConnection","levelRenderer")),
+                              ("net.minecraft.client.multiplayer.PlayerInfo", ("getLatency",)),
+                              ("net.minecraft.world.entity.LivingEntity", ("getItemBySlot","getMainHandItem","getOffhandItem")),
+                              ("net.minecraft.world.entity.player.Inventory", ("getContainerSize"," getItem(")),
+                              ("net.minecraft.world.item.ItemStack", ("getDamageValue","getMaxDamage","isDamageableItem"," isEmpty")),
+                              ("net.minecraft.client.gui.GuiGraphicsExtractor", (" item(","itemDecorations")),
+                              ("net.minecraft.world.entity.Entity", ("getYRot"," getX()","getDirection"))]:
+                  note(c + "\n" + short("".join(l for l in javap(c).splitlines(True) if any(k in l for k in keys))))
           PY
           python3 /tmp/p.py
