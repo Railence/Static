@@ -28,6 +28,14 @@ class StaticScreen extends Screen {
 
     private final Screen parent;
     private int tab;
+    /** Which video slider the finger is on, or -1. */
+    private int dragging = -1;
+    private int dragValue;
+
+    private static final String[] SLIDERS = {"Render distance", "Simulation distance", "Brightness"};
+    private static final int[] MIN = {2, 5, 0};
+    private static final int[] MAX = {32, 32, 100};
+    private static final int ROW = 40;
 
     StaticScreen(Screen parent) {
         super(Component.literal("Static"));
@@ -69,6 +77,12 @@ class StaticScreen extends Screen {
 
         int rowX = x + SIDE + 12;
         int rowWidth = PANEL_WIDTH - SIDE - 24;
+        if (tab == 0) {
+            for (int i = 0; i < SLIDERS.length; i++) {
+                drawSlider(g, i, rowX, y + TAB_TOP + i * ROW, rowWidth);
+            }
+            return;
+        }
         if (tab == 1) {
             g.text(font, "Look speed copied from launcher:", rowX, y + TAB_TOP + 10, WHITE);
             g.text(font, LookSpeed.describe(), rowX, y + TAB_TOP + 28, SOFT);
@@ -86,6 +100,63 @@ class StaticScreen extends Screen {
         }
     }
 
+    private int current(int i) {
+        if (i == 0) {
+            return minecraft.options.renderDistance().get();
+        }
+        if (i == 1) {
+            return minecraft.options.simulationDistance().get();
+        }
+        return (int) Math.round(minecraft.options.gamma().get() * 100);
+    }
+
+    private void drawSlider(GuiGraphicsExtractor g, int i, int x, int y, int w) {
+        int value = dragging == i ? dragValue : current(i);
+        String text = i == 2 ? value + "%" : value + " chunks";
+        g.text(font, SLIDERS[i], x, y + 4, WHITE);
+        g.text(font, text, x + w - font.width(text), y + 4, SOFT);
+        int fill = (int) Math.round((value - MIN[i]) / (double) (MAX[i] - MIN[i]) * (w - 12));
+        fill = Math.max(0, Math.min(w - 12, fill));
+        Draw.round(g, x, y + 21, w, 6, 3, 0xFF26324D);
+        Draw.round(g, x, y + 21, fill + 6, 6, 3, 0xFF2F74F0);
+        Draw.circle(g, x + fill, y + 18, 12, WHITE, 0xFFD6E4FF);
+    }
+
+    /** Turns the finger's horizontal place into a slider value. */
+    private void slideTo(double mouseX) {
+        int trackX = left() + SIDE + 12;
+        int trackWidth = PANEL_WIDTH - SIDE - 24;
+        double share = Math.max(0, Math.min(1, (mouseX - trackX - 6) / (trackWidth - 12)));
+        dragValue = (int) Math.round(MIN[dragging] + share * (MAX[dragging] - MIN[dragging]));
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (dragging != -1) {
+            slideTo(event.x());
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    /** The setting changes when the finger lifts, so the world reloads only once. */
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (dragging == -1) {
+            return super.mouseReleased(event);
+        }
+        if (dragging == 0) {
+            minecraft.options.renderDistance().set(dragValue);
+        } else if (dragging == 1) {
+            minecraft.options.simulationDistance().set(dragValue);
+        } else {
+            minecraft.options.gamma().set(dragValue / 100.0);
+        }
+        minecraft.options.save();
+        dragging = -1;
+        return true;
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
@@ -94,6 +165,12 @@ class StaticScreen extends Screen {
             // Large touch area around the close button
             if (x >= PANEL_WIDTH - 38 && x < PANEL_WIDTH && y >= 0 && y < 34) {
                 onClose();
+                return true;
+            }
+            if (tab == 0 && x >= SIDE + 4 && x < PANEL_WIDTH
+                    && y >= TAB_TOP && y < TAB_TOP + SLIDERS.length * ROW) {
+                dragging = (int) ((y - TAB_TOP) / ROW);
+                slideTo(event.x());
                 return true;
             }
             if (x >= 0 && x < SIDE && y >= TAB_TOP && y < TAB_TOP + TABS.length * TAB_STEP) {

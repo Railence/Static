@@ -76,6 +76,8 @@ Note: on servers, the server limits render and simulation distance.
 - 0.5.3: menu no longer pauses; look speed uses DroidBridge's camera sensitivity, plus a Look speed setting in the Static tab. NOT yet tested.
 - 0.5.3: still slow. User dislikes the custom slider; any future one must match vanilla. DroidBridge camera sensitivity 140.
 - 0.5.4: slider removed; speed = finger screen pixels x DroidBridge camera multiplier (divides out resolution scale). Static tab shows the values read. NOT yet tested.
-- Next: test 0.5.4, then 0.6.0 (video sliders), then Stage 3 (video sliders), 4 (ball settings), 5 (HUD), 6 (comfort), 7 (polish).
+- 0.5.4 tested OK.
+- 0.6.0: Video tab sliders (render, simulation, brightness) using vanilla options. NOT yet tested.
+- Next: test 0.6.0, then 0.6.0 (video sliders), then Stage 3 (video sliders), 4 (ball settings), 5 (HUD), 6 (comfort), 7 (polish).
 - Later idea: a Horizon PE (Rust) version.
 - User: beginner; simple English, one question at a time.
