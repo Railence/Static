@@ -18,7 +18,7 @@ class StaticScreen extends Screen implements Menu.Host {
     StaticScreen(Screen parent) {
         super(Component.literal("Static"));
         this.parent = parent;
-        this.menu = new Menu(this, (int) Settings.INSTANCE.get("menu.tab", 1));
+        this.menu = new Menu(this, Settings.INSTANCE, (int) Settings.INSTANCE.get("menu.tab", 1));
     }
 
     /** No blur or darkening: what is behind stays visible through the glass menu. */
@@ -112,12 +112,29 @@ class StaticScreen extends Screen implements Menu.Host {
     public void press(String id) {
         if (id.equals("edit_hud")) {
             minecraft.gui.setScreen(new HudEditScreen(this));
+        } else if (id.equals("resize")) {
+            minecraft.gui.setScreen(new ResizeScreen(this));
         }
     }
 
     @Override
     public void tabChanged(int tab) {
         Settings.INSTANCE.set("menu.tab", tab);
+        Settings.INSTANCE.save();
+    }
+
+    @Override
+    public int color(int slot) {
+        return Settings.INSTANCE.color(slot);
+    }
+
+    @Override
+    public void color(int slot, int rgb) {
+        Settings.INSTANCE.color(slot, rgb);
+    }
+
+    @Override
+    public void saveColors() {
         Settings.INSTANCE.save();
     }
 

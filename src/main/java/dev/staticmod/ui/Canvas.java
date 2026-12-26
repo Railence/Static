@@ -17,8 +17,8 @@ public interface Canvas {
      */
     void corner(int x, int y, int radius, int thickness, int which, int argb);
 
-    /** The Static ball picture, in menu units. alpha is 0 to 255. */
-    void ball(int x, int y, int size, int alpha);
+    /** A square picture ("ball" or "wheel"), in menu units. alpha is 0 to 255. */
+    void image(String name, int x, int y, int size, int alpha);
 
     /** Text in menu units, without a shadow. */
     void text(String text, int x, int y, int argb);

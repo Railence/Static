@@ -18,13 +18,21 @@ public final class Menu {
         void tabChanged(int tab);
 
         void close();
+
+        /** slot 0 is the primary colour, 1 the secondary one, as 0xRRGGBB. */
+        int color(int slot);
+
+        void color(int slot, int rgb);
+
+        void saveColors();
     }
 
-    private enum Drag { NONE, SLIDE, SCROLL }
+    private enum Drag { NONE, SLIDE, SCROLL, PICK }
 
     private static final int CLOSE = -1;
     private static final int TAB = 0;
     private static final int ROW = 1;
+    private static final int RESIZE = 2;
 
     private record Hit(int kind, int index, Row row, int x, int y, int w, int h) {
         boolean has(double px, double py) {
@@ -33,6 +41,9 @@ public final class Menu {
     }
 
     private final Host host;
+    private final HudEditor.Store store;
+    private final ColorPicker picker = new ColorPicker();
+    private int zone;
     private final List<Hit> hits = new ArrayList<>();
     private int tab;
     private double scroll;
@@ -55,8 +66,9 @@ public final class Menu {
     private long now;
     private double marker = -1;
 
-    public Menu(Host host, int tab) {
+    public Menu(Host host, HudEditor.Store store, int tab) {
         this.host = host;
+        this.store = store;
         this.tab = Math.max(0, Math.min(tab, Page.ALL.size() - 1));
     }
 
@@ -78,10 +90,11 @@ public final class Menu {
         hits.clear();
         Shapes.rect(c, 0, 0, width, height, Theme.BACKDROP);
 
-        int w = Math.min(width - 16, 430);
-        int h = Math.min(height - 10, 256);
-        int x = (width - w) / 2;
-        int y = (height - h) / 2 + (int) Math.round((1 - opening(time)) * 8);
+        MenuBox box = MenuBox.load(store, width, height);
+        int w = box.w();
+        int h = box.h();
+        int x = box.x();
+        int y = box.y() + (int) Math.round((1 - opening(time)) * 8);
 
         Shapes.shadow(c, x, y, w, h, 14);
         Shapes.round(c, x, y, w, h, 14, Theme.PANEL_TOP, Theme.PANEL_BOTTOM);
@@ -95,12 +108,12 @@ public final class Menu {
     }
 
     private void header(Canvas c, int x, int y, int w) {
-        c.ball(x + 10, y + 8, 18, 0xFF);
+        c.image("ball", x + 10, y + 8, 18, 0xFF);
         c.text("Static", x + 34, y + 13, Theme.TEXT);
 
         String status = host.info("status");
         int chipW = c.textWidth(status) + 20;
-        int chipX = x + w - 34 - chipW;
+        int chipX = x + w - 58 - chipW;
         Shapes.round(c, chipX, y + 10, chipW, 14, 7, Theme.CARD);
         Shapes.circle(c, chipX + 6, y + 14, 6, status.endsWith("off") ? Theme.WARN : Theme.GOOD,
                 status.endsWith("off") ? Theme.WARN : Theme.GOOD);
@@ -111,6 +124,11 @@ public final class Menu {
             "#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"},
                 x + w - 21, y + 14, Theme.MUTED);
         hits.add(new Hit(CLOSE, 0, null, x + w - 36, y, 36, 32));
+
+        Shapes.circle(c, x + w - 52, y + 7, 20, Theme.CARD, Theme.CARD);
+        Shapes.icon(c, new String[] {"....###", ".....##", "....#.#", ".......", "#.#....", "##.....", "###...."},
+                x + w - 45, y + 14, Theme.MUTED);
+        hits.add(new Hit(RESIZE, 0, null, x + w - 56, y, 20, 32));
     }
 
     private void sidebar(Canvas c, int x, int y, int w, int h) {
@@ -125,8 +143,8 @@ public final class Menu {
             int rowY = top + i * step;
             boolean on = i == tab;
             Page page = Page.ALL.get(i);
-            Shapes.icon(c, page.icon(), x + 9, rowY + (step - 9) / 2, on ? Theme.WHITE : Theme.ACCENT);
-            c.text(Shapes.fit(c, page.name(), w - 24), x + 23, rowY + (step - 8) / 2, on ? Theme.WHITE : Theme.TEXT);
+            Shapes.icon(c, page.icon(), x + 9, rowY + (step - 9) / 2, on ? Theme.ON_ACCENT : Theme.ACCENT);
+            c.text(Shapes.fit(c, page.name(), w - 24), x + 23, rowY + (step - 8) / 2, on ? Theme.ON_ACCENT : Theme.TEXT);
             hits.add(new Hit(TAB, i, null, x, rowY, w, step));
         }
     }
@@ -222,6 +240,10 @@ public final class Menu {
         int valueW = value.isEmpty() ? 0 : c.textWidth(value) + 6;
         int nameW = w - (right > 0 ? right + 6 : 0) - valueW - (soon ? pill + 5 : 0);
         String name = Shapes.fit(c, row.name(), nameW);
+        if (row.kind() == Row.Kind.COLORS) {
+            picker.draw(c, host, x, y, w);
+            return;
+        }
         c.text(name, x, y + 5, nameColor);
         if (soon) {
             int pillX = x + c.textWidth(name) + 5;
@@ -239,7 +261,7 @@ public final class Menu {
             case BUTTON -> {
                 Shapes.round(c, x + w - right, y + 6, right, 15, 7,
                         soon ? Theme.TRACK : Theme.ACCENT_LIGHT, soon ? Theme.TRACK : Theme.ACCENT);
-                Shapes.centered(c, row.unit(), x + w - right / 2, y + 10, soon ? Theme.MUTED : Theme.WHITE);
+                Shapes.centered(c, row.unit(), x + w - right / 2, y + 10, soon ? Theme.MUTED : Theme.ON_ACCENT);
             }
             case INFO -> {
                 String text = Shapes.fit(c, host.info(row.id()), w / 2);
@@ -297,6 +319,10 @@ public final class Menu {
         pressed = find(x, y);
         inContent = x >= contentLeft && x < contentRight && y >= contentTop && y < contentBottom;
         drag = Drag.NONE;
+        zone = 0;
+        if (inContent && isColors(pressed)) {
+            zone = ColorPicker.zone(x, y, rowX(pressed), rowTop(pressed), pressed.w() - 16);
+        }
         pressX = x;
         pressY = y;
         pressScroll = scroll;
@@ -307,13 +333,17 @@ public final class Menu {
         double dx = x - pressX;
         double dy = y - pressY;
         if (drag == Drag.NONE && Math.hypot(dx, dy) > 3) {
-            if (isSlider(pressed) && Math.abs(dx) > Math.abs(dy)) {
+            if (zone > 0) {
+                drag = Drag.PICK;
+            } else if (isSlider(pressed) && Math.abs(dx) > Math.abs(dy)) {
                 drag = Drag.SLIDE;
             } else if (inContent) {
                 drag = Drag.SCROLL;
             }
         }
-        if (drag == Drag.SLIDE) {
+        if (drag == Drag.PICK) {
+            picker.drag(host, zone, x, y, rowX(pressed), rowTop(pressed), pressed.w() - 16);
+        } else if (drag == Drag.SLIDE) {
             slideValue = valueAt(pressed, x);
         } else if (drag == Drag.SCROLL) {
             scroll = Math.max(0, Math.min(maxScroll, pressScroll - dy));
@@ -322,7 +352,9 @@ public final class Menu {
 
     public void up(double x, double y) {
         Hit hit = pressed;
-        if (drag == Drag.SLIDE) {
+        if (drag == Drag.PICK) {
+            host.saveColors();
+        } else if (drag == Drag.SLIDE) {
             host.change(hit.row().id(), slideValue);
         } else if (drag == Drag.NONE && hit != null && hit.has(x, y)) {
             tap(hit, x, y);
@@ -338,6 +370,10 @@ public final class Menu {
     private void tap(Hit hit, double x, double y) {
         if (hit.kind() == CLOSE) {
             host.close();
+        } else if (hit.kind() == RESIZE) {
+            host.press("resize");
+        } else if (isColors(hit)) {
+            picker.tap(host, x, y, rowX(hit), rowTop(hit), hit.w() - 16);
         } else if (hit.kind() == TAB) {
             if (tab != hit.index()) {
                 tab = hit.index();
@@ -352,6 +388,26 @@ public final class Menu {
         } else if (isSlider(hit) && y >= hit.y() + hit.h() - 18) {
             host.change(hit.row().id(), valueAt(hit, x));
         }
+    }
+
+    private static boolean isColors(Hit hit) {
+        return hit != null && hit.kind() == ROW && hit.row().kind() == Row.Kind.COLORS;
+    }
+
+    private static int rowX(Hit hit) {
+        return hit.x() + 8;
+    }
+
+    /** The row's own top, even when part of it is scrolled out of sight. */
+    private int rowTop(Hit hit) {
+        int y = contentTop - (int) Math.round(scroll);
+        for (Row row : Page.ALL.get(tab).rows()) {
+            if (row == hit.row()) {
+                break;
+            }
+            y += row.height();
+        }
+        return y;
     }
 
     private static boolean isSlider(Hit hit) {

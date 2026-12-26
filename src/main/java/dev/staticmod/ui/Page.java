@@ -94,9 +94,10 @@ public record Page(String name, String about, String[] icon, List<Row> rows) {
         new Page("Menu", "This menu and about Static", new String[] {
             "..#......", "########.", "..#......", "......#..", ".########",
             "......#..", "...#.....", "########.", "...#....."}, List.of(
+            section("Colours"),
+            colors(),
             section("Appearance"),
-            soonChoice("Menu size", "Bigger or smaller menu", "Small", "Normal", "Large"),
-            soonChoice("Accent colour", "Colour of buttons", "Blue", "Aqua", "Purple"),
+            button("resize", "Menu size and place", "Move and resize the menu", "Resize"),
             soonSwitch("Help texts", "Short line under each name"),
             section("Data"),
             soonButton("Reset everything", "Back to the start", "Reset"),

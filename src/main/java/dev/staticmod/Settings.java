@@ -1,6 +1,7 @@
 package dev.staticmod;
 
 import dev.staticmod.ui.HudEditor;
+import dev.staticmod.ui.Theme;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -24,6 +25,21 @@ final class Settings implements HudEditor.Store {
                 System.err.println("[Static] Could not read settings: " + e.getMessage());
             }
         }
+        applyColors();
+    }
+
+    int color(int slot) {
+        return (int) get(slot == 0 ? "color.primary" : "color.secondary",
+                slot == 0 ? Theme.DEFAULT_PRIMARY : Theme.DEFAULT_SECONDARY) & 0xFFFFFF;
+    }
+
+    void color(int slot, int rgb) {
+        set(slot == 0 ? "color.primary" : "color.secondary", rgb);
+        applyColors();
+    }
+
+    private void applyColors() {
+        Theme.apply(color(0), color(1));
     }
 
     @Override

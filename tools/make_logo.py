@@ -1,80 +1,42 @@
-"""Draws the Static logo: an angular "static electricity" S with a spark, on blue."""
+"""Builds the ball, mod icon and colour wheel pictures. The logo is branding/logo-source.png."""
+import colorsys
+import math
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-BIG = 2048
-S_PATH = [(0.66, 0.27), (0.40, 0.27), (0.31, 0.41), (0.69, 0.59), (0.60, 0.73), (0.33, 0.73)]
+gui = ROOT / "src/main/resources/assets/static/textures/gui"
 
 
-def gradient():
-    top, bottom = (110, 196, 255), (36, 96, 226)
-    column = Image.new("RGB", (1, 256))
-    for y in range(256):
-        column.putpixel((0, y), tuple(round(a + (b - a) * y / 255) for a, b in zip(top, bottom)))
-    return column.resize((BIG, BIG)).convert("RGBA")
+def circle_mask(size):
+    big = Image.new("L", (size * 8, size * 8), 0)
+    ImageDraw.Draw(big).ellipse((0, 0, size * 8 - 1, size * 8 - 1), fill=255)
+    return big.resize((size, size), Image.LANCZOS)
 
 
-def mark(scale):
-    """The white S and spark, shrunk or grown around the middle."""
-    def p(x, y):
-        return ((0.5 + (x - 0.5) * scale) * BIG, (0.5 + (y - 0.5) * scale) * BIG)
+source = Image.open(ROOT / "branding/logo-source.png").convert("RGBA")
+scale = source.width / 1254
+# a square around the middle of the S, just big enough for both blue tips
+cx, cy, half = 626 * scale, 590 * scale, 600 * scale
+logo = source.crop((round(cx - half), round(cy - half), round(cx + half), round(cy + half))).resize((1024, 1024), Image.LANCZOS)
+ball = logo.copy()
+ImageDraw.Draw(ball).ellipse((0, 0, 1023, 1023), outline=(70, 90, 125, 255), width=22)
+ball.putalpha(circle_mask(1024))
+ball.resize((512, 512), Image.LANCZOS).save(ROOT / "branding/Static ball.png")
+for size in (18, 30, 36, 54, 60, 72, 90, 120):
+    ball.resize((size, size), Image.LANCZOS).save(gui / f"ball_{size}.png")
+logo.resize((256, 256), Image.LANCZOS).save(gui.parent.parent / "icon.png")
 
-    layer = Image.new("L", (BIG, BIG), 0)
-    d = ImageDraw.Draw(layer)
-    width = int(0.115 * scale * BIG)
-    points = [p(*q) for q in S_PATH]
-    d.line(points, fill=255, width=width)
-    for x, y in points:
-        d.ellipse((x - width / 2, y - width / 2, x + width / 2, y + width / 2), fill=255)
-    cx, cy, r, k = 0.79, 0.25, 0.085, 0.018
-    d.polygon([p(cx, cy - r), p(cx + k, cy - k), p(cx + r, cy), p(cx + k, cy + k),
-               p(cx, cy + r), p(cx - k, cy + k), p(cx - r, cy), p(cx - k, cy - k)], fill=255)
-    return layer
-
-
-def logo(scale):
-    image = gradient()
-    glow = Image.new("L", (BIG, BIG), 0)
-    ImageDraw.Draw(glow).ellipse((-BIG * 0.25, -BIG * 0.55, BIG * 0.9, BIG * 0.45), fill=46)
-    image.paste((255, 255, 255, 255), (0, 0), glow.filter(ImageFilter.GaussianBlur(BIG * 0.05)))
-    shape = mark(scale)
-    shadow = Image.new("L", (BIG, BIG), 0)
-    shadow.paste(shape.point(lambda v: v * 90 // 255), (0, int(BIG * 0.022)))
-    image.paste((12, 45, 120, 255), (0, 0), shadow.filter(ImageFilter.GaussianBlur(BIG * 0.018)))
-    image.paste((255, 255, 255, 255), (0, 0), shape)
-    return image
-
-
-def cut(image, shape, radius=0):
-    mask = Image.new("L", (BIG, BIG), 0)
-    d = ImageDraw.Draw(mask)
-    if shape == "circle":
-        d.ellipse((0, 0, BIG - 1, BIG - 1), fill=255)
-    else:
-        d.rounded_rectangle((0, 0, BIG - 1, BIG - 1), radius=int(BIG * radius), fill=255)
-    out = Image.new("RGBA", (BIG, BIG), (0, 0, 0, 0))
-    out.paste(image, (0, 0), mask)
-    return out
-
-
-def save(image, size, path):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    image.resize((size, size), Image.LANCZOS).save(path)
-
-
-assets = ROOT / "src/main/resources/assets/static"
-branding = ROOT / "branding"
-# profile picture: a full square, safe to crop into a circle
-save(logo(1.0), 1024, branding / "Static logo.png")
-rounded = cut(logo(1.05), "rounded", 0.22)
-save(rounded, 1024, branding / "Static app icon.png")
-save(rounded, 256, assets / "icon.png")
-# the ball: the same mark in a circle with a white glass rim
-ball = cut(logo(0.9), "circle")
-rim = Image.new("RGBA", (BIG, BIG), (0, 0, 0, 0))
-ImageDraw.Draw(rim).ellipse((0, 0, BIG - 1, BIG - 1), outline=(255, 255, 255, 235), width=int(BIG * 0.065))
-ball.alpha_composite(rim)
-save(ball, 512, branding / "Static ball.png")
-for size in (18, 30, 36, 54, 60, 72, 90, 120):  # exact sizes for the ball and menu header
-    save(ball, size, assets / f"textures/gui/ball_{size}.png")
+# the colour wheel: hue around, strength outwards
+for size in (72, 144, 216, 288):
+    wheel = Image.new("RGBA", (size, size))
+    r = size / 2
+    for x in range(size):
+        for y in range(size):
+            dx, dy = x + 0.5 - r, y + 0.5 - r
+            d = math.hypot(dx, dy)
+            h = (math.atan2(dy, dx) / (2 * math.pi)) % 1
+            rgb = colorsys.hsv_to_rgb(h, min(1, d / (r - 1)), 1)
+            alpha = max(0, min(1, r - d))
+            wheel.putpixel((x, y), tuple(round(v * 255) for v in rgb) + (round(alpha * 255),))
+    wheel.save(gui / f"wheel_{size}.png")

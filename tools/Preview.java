@@ -9,6 +9,13 @@ import javax.imageio.ImageIO;
 
 /** Draws the menu outside the game and checks the finger handling. Font is only similar to Minecraft's. */
 public class Preview {
+    static final class Memory implements HudEditor.Store {
+        final Map<String, Double> map = new HashMap<>();
+        public double get(String k, double f) { return map.getOrDefault(k, f); }
+        public void set(String k, double v) { map.put(k, v); }
+        public void save() {}
+    }
+
     static BufferedImage atlas;
 
     static final class Screen implements Canvas {
@@ -44,11 +51,10 @@ public class Preview {
             g.fillRect(x1, y1, x2 - x1, y2 - y1);
         }
 
-        public void ball(int x, int y, int size, int alpha) {
+        public void image(String name, int x, int y, int size, int alpha) {
             try {
                 BufferedImage picture = ImageIO.read(new File(
-                        "../src/main/resources/assets/static/textures/gui/ball_" + size * s + ".png"));
-                g.setClip(null);
+                        "../src/main/resources/assets/static/textures/gui/" + name + "_" + size * s + ".png"));
                 g.drawImage(picture, x * s, y * s, null);
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException(e);
@@ -132,6 +138,10 @@ public class Preview {
         public void press(String id) { log.add("press " + id); }
         public void tabChanged(int tab) { log.add("tab " + tab); }
         public void close() { log.add("close"); }
+        final int[] colors = {Theme.DEFAULT_PRIMARY, Theme.DEFAULT_SECONDARY};
+        public int color(int slot) { return colors[slot]; }
+        public void color(int slot, int rgb) { colors[slot] = rgb; Theme.apply(colors[0], colors[1]); }
+        public void saveColors() { log.add("saved colours"); }
     }
 
     static void check(boolean ok, String what) {
@@ -161,7 +171,7 @@ public class Preview {
         // 585x270 is a 2340x1080 phone at 50% resolution; 320x240 is Minecraft's smallest
         for (int[] size : new int[][] {{585, 270}, {320, 240}}) {
             for (int tab = 0; tab < names.length; tab++) {
-                Menu menu = new Menu(new Host(), tab);
+                Menu menu = new Menu(new Host(), new Memory(), tab);
                 menu.draw(new Screen(size[0], size[1], 2), size[0], size[1], 0);
                 Screen.calls = 0;
                 save(render(menu, size[0], size[1], 1000), "out/" + size[0] + "-" + names[tab]);
@@ -171,7 +181,7 @@ public class Preview {
 
         // finger checks on the phone size: panel x=77 y=7 w=430 h=256, page starts at x=183 y=39
         Host host = new Host();
-        Menu menu = new Menu(host, 1);
+        Menu menu = new Menu(host, new Memory(), 1);
         render(menu, 585, 270, 0);
         render(menu, 585, 270, 1000);
         int top = 7 + 32 + 26;
@@ -231,6 +241,50 @@ public class Preview {
         editor.down(331, 135 + 14);
         editor.up(331, 135 + 14);
         check(done[0], "Done leaves the editor");
+
+        // colours: pick black, then drag on the wheel
+        Host painter = new Host();
+        Menu colours = new Menu(painter, new Memory(), 7);
+        render(colours, 585, 270, 0);
+        render(colours, 585, 270, 1000);
+        tap(colours, 191 + 19 + 8, 65 + 16 + 36);
+        check(painter.colors[0] == 0, "black preset sets the primary colour");
+        render(colours, 585, 270, 1000);
+        save(render(colours, 585, 270, 1100), "out/585-dark");
+        int wheelX = 183 + 8 + 296 - 72 - 14 + 36;
+        int wheelY = 65 + 16 + 27 + 36;
+        colours.down(wheelX, wheelY);
+        colours.move(wheelX + 30, wheelY);
+        colours.up(wheelX + 30, wheelY);
+        check(painter.colors[0] == 0xFF1717 || ((painter.colors[0] >> 16) > 200), "wheel picks a colour: " + Integer.toHexString(painter.colors[0]));
+        painter.color(0, 0xFFFFFF);
+        painter.color(1, 0xFFFFFF);
+        save(render(colours, 585, 270, 1200), "out/585-white");
+        painter.color(0, Theme.DEFAULT_PRIMARY);
+        painter.color(1, Theme.DEFAULT_SECONDARY);
+
+        Memory memory = new Memory();
+        boolean[] finished = {false};
+        MenuResizer resizer = new MenuResizer(memory, () -> finished[0] = true);
+        Screen resize = new Screen(585, 270, 2);
+        resizer.draw(resize, 585, 270);
+        save(resize, "out/585-resize");
+        resizer.down(500, 256);
+        resizer.move(440, 216);
+        resizer.up(440, 216);
+        check(memory.map.get("menu.w") == 370 && memory.map.get("menu.h") == 216, "corner resizes the menu");
+        resizer.draw(resize, 585, 270);
+        resizer.down(120, 60);
+        resizer.move(20, 20);
+        resizer.up(20, 20);
+        check(memory.map.get("menu.x") == 0 && memory.map.get("menu.y") == 0, "menu can be moved, and stops at the edge");
+        memory.set("menu.w", 10);
+        memory.set("menu.h", 10);
+        save(render(new Menu(new Host(), memory, 7), 585, 270, 0), "out/585-smallest");
+        resizer.draw(resize, 585, 270);
+        resizer.down(140 + 39, 95 + 8);
+        resizer.up(140 + 39, 95 + 8);
+        check(finished[0], "Done leaves the resize screen");
 
         Screen ball = new Screen(120, 60, 2);
         BallArt.draw(ball, 15, 15, 30, false, false);

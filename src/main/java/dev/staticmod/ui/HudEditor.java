@@ -56,7 +56,7 @@ public final class HudEditor {
         Shapes.round(c, width / 2 - 72, y + 39, 66, 18, 9, Theme.CARD);
         Shapes.centered(c, "Reset", width / 2 - 39, y + 44, Theme.ACCENT);
         Shapes.round(c, width / 2 + 6, y + 39, 66, 18, 9, Theme.ACCENT_LIGHT, Theme.ACCENT);
-        Shapes.centered(c, "Done", width / 2 + 39, y + 44, Theme.WHITE);
+        Shapes.centered(c, "Done", width / 2 + 39, y + 44, Theme.ON_ACCENT);
     }
 
     public void down(double x, double y) {

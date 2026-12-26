@@ -10,6 +10,6 @@ public final class BallArt {
         if (active) {
             Shapes.circle(c, x - 3, y - 3, size + 6, 0x66FFFFFF, 0x66FFFFFF);
         }
-        c.ball(x, y, size, alpha);
+        c.image("ball", x, y, size, alpha);
     }
 }
