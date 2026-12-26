@@ -15,6 +15,7 @@ import net.minecraft.resources.Identifier;
 
 public class StaticClient implements ClientModInitializer {
     static KeyMapping openKey;
+    public static PlayTouch controls;
 
     @Override
     public void onInitializeClient() {
@@ -25,9 +26,13 @@ public class StaticClient implements ClientModInitializer {
 
         Touch.start();
         FloatingBall ball = new FloatingBall();
+        controls = new PlayTouch(ball);
 
         // Keybind while playing
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (controls.takeTap() && client.gui.screen() == null) {
+                openMenu(client, null);
+            }
             while (openKey.consumeClick()) {
                 if (client.gui.screen() == null) {
                     openMenu(client, null);
@@ -38,15 +43,8 @@ public class StaticClient implements ClientModInitializer {
         // Ball while playing (menus draw their own copy)
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("static", "ball"), (graphics, delta) -> {
             Minecraft client = Minecraft.getInstance();
-            if (client.gui.screen() != null) {
-                ball.stopTouch();
-                return;
-            }
-            boolean tapped = ball.playFrame(client, graphics.guiWidth(), graphics.guiHeight());
-            ball.draw(graphics, graphics.guiWidth(), graphics.guiHeight(), true);
-            if (tapped) {
-                // open after this frame has been drawn
-                client.execute(() -> openMenu(client, null));
+            if (client.gui.screen() == null) {
+                ball.draw(graphics, graphics.guiWidth(), graphics.guiHeight(), true);
             }
         });
 

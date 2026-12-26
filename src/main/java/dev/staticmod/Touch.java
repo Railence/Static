@@ -9,9 +9,11 @@ import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
 
 /**
  * Receives real finger positions from the launcher, using the TouchController mod's message
@@ -19,7 +21,10 @@ import java.util.function.Predicate;
  * Each message is: 1 byte length, 4 byte type, then the data.
  */
 final class Touch {
-    record Finger(long id, double x, double y) { }
+    /** serial is new every time a finger lands, even if the id is used again. */
+    record Finger(long serial, double x, double y) { }
+
+    private static long nextSerial = 1;
 
     private static final Map<Long, Finger> FINGERS = new ConcurrentHashMap<>();
     static volatile boolean connected;
@@ -39,17 +44,11 @@ final class Touch {
         thread.start();
     }
 
-    /** The finger with this id, or with id -1 the first finger that passes the test. */
-    static Finger find(long wanted, Predicate<Finger> test) {
-        if (wanted != -1) {
-            return FINGERS.get(wanted);
-        }
-        for (Finger finger : FINGERS.values()) {
-            if (test.test(finger)) {
-                return finger;
-            }
-        }
-        return null;
+    /** A copy of the fingers touching right now, oldest first. */
+    static List<Finger> fingers() {
+        List<Finger> list = new ArrayList<>(FINGERS.values());
+        list.sort(Comparator.comparingLong(Finger::serial));
+        return list;
     }
 
     private static void listen(String name) {
@@ -118,7 +117,10 @@ final class Touch {
         int type = message.getInt();
         if (type == 1 && message.remaining() == 12) {          // finger down or moved
             long id = message.getInt();
-            FINGERS.put(id, new Finger(id, message.getFloat(), message.getFloat()));
+            float x = message.getFloat();
+            float y = message.getFloat();
+            Finger old = FINGERS.get(id);
+            FINGERS.put(id, new Finger(old == null ? nextSerial++ : old.serial(), x, y));
             detected = true;
         } else if (type == 2 && message.remaining() == 4) {    // one finger lifted
             FINGERS.remove((long) message.getInt());

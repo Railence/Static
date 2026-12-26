@@ -60,7 +60,7 @@ class FloatingBall {
     void draw(GuiGraphicsExtractor graphics, int width, int height, boolean faded) {
         int x = x(width);
         int y = y(height);
-        boolean active = held || fingerId != -1;
+        boolean active = held || touched;
         int alpha = faded && !active ? 0xA0000000 : 0xF0000000;
         // thin blue ring, dark centre, white dot
         Draw.circle(graphics, x, y, SIZE, alpha | 0x3D8BFF, alpha | 0x2A63E8);
@@ -69,55 +69,41 @@ class FloatingBall {
         Draw.circle(graphics, x + (SIZE - dot) / 2, y + (SIZE - dot) / 2, dot, alpha | 0xFFFFFF, alpha | 0xD6E4FF);
     }
 
-    private long fingerId = -1;
-    private float keptYaw;
-    private float keptPitch;
+    private boolean touched;
 
-    private boolean onBall(double px, double py, int width, int height) {
+    boolean onBall(double px, double py, int width, int height) {
         double insideX = px - x(width);
         double insideY = py - y(height);
         return insideX >= -TOUCH_PADDING && insideY >= -TOUCH_PADDING
                 && insideX < SIZE + TOUCH_PADDING && insideY < SIZE + TOUCH_PADDING;
     }
 
-    /** Called every frame while playing. Returns true when the ball was tapped. */
-    boolean playFrame(Minecraft client, int width, int height) {
-        if (client.player == null) {
-            return false;
-        }
-        Touch.Finger finger = Touch.find(fingerId, f -> onBall(f.x() * width, f.y() * height, width, height));
-        if (finger == null) {
-            if (fingerId == -1) {
-                return false;
-            }
-            fingerId = -1;
-            if (!moved) {
-                return true;
-            }
-            save();
-            return false;
-        }
-        double px = finger.x() * width;
-        double py = finger.y() * height;
-        if (fingerId == -1) {
-            fingerId = finger.id();
-            moved = false;
-            startX = px;
-            startY = py;
-            offsetX = px - x(width);
-            offsetY = py - y(height);
-            keptYaw = client.player.getYRot();
-            keptPitch = client.player.getXRot();
-        }
+    /** A finger landed on the ball while playing. */
+    void grab(double px, double py, int width, int height) {
+        touched = true;
+        moved = false;
+        startX = px;
+        startY = py;
+        offsetX = px - x(width);
+        offsetY = py - y(height);
+    }
+
+    void dragTo(double px, double py, int width, int height) {
         move(px, py, width, height);
-        // hold the camera still while the finger is on the ball
-        client.player.setYRot(keptYaw);
-        client.player.setXRot(keptPitch);
+    }
+
+    /** The finger left the ball. Returns true if it was a tap. */
+    boolean letGo() {
+        touched = false;
+        if (!moved) {
+            return true;
+        }
+        save();
         return false;
     }
 
     void stopTouch() {
-        fingerId = -1;
+        touched = false;
     }
 
     private void move(double px, double py, int width, int height) {
