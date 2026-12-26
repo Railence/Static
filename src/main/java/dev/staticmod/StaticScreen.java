@@ -69,6 +69,17 @@ class StaticScreen extends Screen {
 
         int rowX = x + SIDE + 12;
         int rowWidth = PANEL_WIDTH - SIDE - 24;
+        if (tab == 1) {
+            int top = y + TAB_TOP;
+            g.text(font, "Look speed", rowX, top + 14, WHITE);
+            Draw.round(g, rowX + rowWidth - 100, top + 6, 26, 24, 7, 0xFF2F74F0);
+            g.centeredText(font, "-", rowX + rowWidth - 87, top + 14, WHITE);
+            g.centeredText(font, LookSpeed.percent() + "%", rowX + rowWidth - 50, top + 14, WHITE);
+            Draw.round(g, rowX + rowWidth - 26, top + 6, 26, 24, 7, 0xFF2F74F0);
+            g.centeredText(font, "+", rowX + rowWidth - 13, top + 14, WHITE);
+            g.text(font, "More ball settings come later", rowX, top + 48, SOFT);
+            return;
+        }
         g.text(font, "Coming in Stage " + STAGE[tab], rowX, y + TAB_TOP + 4, SOFT);
         for (int i = 0; i < COMING[tab].length; i++) {
             int rowY = y + TAB_TOP + 20 + i * 34;
@@ -90,12 +101,29 @@ class StaticScreen extends Screen {
                 onClose();
                 return true;
             }
+            if (tab == 1 && y >= TAB_TOP && y < TAB_TOP + 36) {
+                double right = PANEL_WIDTH - 12;
+                if (x >= right - 106 && x < right - 70) {
+                    LookSpeed.change(-10);
+                    return true;
+                }
+                if (x >= right - 30 && x <= right + 6) {
+                    LookSpeed.change(10);
+                    return true;
+                }
+            }
             if (x >= 0 && x < SIDE && y >= TAB_TOP && y < TAB_TOP + TABS.length * TAB_STEP) {
                 tab = (int) ((y - TAB_TOP) / TAB_STEP);
                 return true;
             }
         }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    /** The world keeps running behind the menu. */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
     }
 
     @Override

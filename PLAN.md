@@ -72,6 +72,8 @@ Note: on servers, the server limits render and simulation distance.
 - Versions: x.y.Z = bug fix, x.Y.0 = new feature. Goal 1.0.0: playable, a few features, no known bugs.
 - 0.5.1 tested: works well, but tapping the hotbar did nothing.
 - 0.5.2: hotbar tapping added; finger look goes through vanilla mouse movement. NOT yet tested.
-- Next: test 0.5.2, then Stage 3 (video sliders), 4 (ball settings), 5 (HUD), 6 (comfort), 7 (polish).
+- 0.5.2 tested OK, but look speed was slow.
+- 0.5.3: menu no longer pauses; look speed uses DroidBridge's camera sensitivity, plus a Look speed setting in the Static tab. NOT yet tested.
+- Next: test 0.5.3, then 0.6.0 (video sliders), then Stage 3 (video sliders), 4 (ball settings), 5 (HUD), 6 (comfort), 7 (polish).
 - Later idea: a Horizon PE (Rust) version.
 - User: beginner; simple English, one question at a time.

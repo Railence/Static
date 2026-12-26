@@ -122,7 +122,7 @@ public final class PlayTouch {
 
     /** Collects finger movement in screen pixels, the same unit a mouse reports. */
     private void look(Minecraft client, double shareX, double shareY) {
-        moveX += shareX * client.getWindow().getScreenWidth();
-        moveY += shareY * client.getWindow().getScreenHeight();
+        moveX += shareX * client.getWindow().getScreenWidth() * LookSpeed.factor();
+        moveY += shareY * client.getWindow().getScreenHeight() * LookSpeed.factor();
     }
 }
