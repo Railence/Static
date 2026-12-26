@@ -321,9 +321,11 @@ public final class Menu {
             }
             case CHOICE -> {
                 int each = w / row.choices().length;
-                int chosen = Math.max(0, Math.min(number, row.max()));
+                int chosen = Math.min(number, row.max()); // -1 means none
                 Shapes.round(c, x, y + 26, each * row.choices().length, 13, 7, Theme.TRACK);
-                Shapes.round(c, x + each * chosen, y + 26, each, 13, 7, Theme.ACCENT);
+                if (chosen >= 0) {
+                    Shapes.round(c, x + each * chosen, y + 26, each, 13, 7, Theme.ACCENT);
+                }
                 for (int i = 0; i < row.choices().length; i++) {
                     Shapes.centered(c, Shapes.fit(c, row.choices()[i], each - 4),
                             x + each * i + each / 2, y + 29, i == chosen ? Theme.ON_ACCENT : Theme.MUTED);

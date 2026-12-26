@@ -14,7 +14,6 @@ import net.minecraft.network.chat.Component;
 class StaticScreen extends Screen implements Menu.Host {
     private final Screen parent;
     private final Menu menu;
-    private final boolean gestures = TapGestures.enabled();
 
     StaticScreen(Screen parent) {
         super(Component.literal("Static"));
@@ -81,23 +80,12 @@ class StaticScreen extends Screen implements Menu.Host {
 
     @Override
     public String info(String id) {
-        boolean droidBridge = Touch.droidBridge;
         return switch (id) {
             case "status" -> Touch.detected ? "Touch on" : Touch.connected ? "Touch ready" : "Touch off";
-            case "launcher" -> droidBridge ? "DroidBridge" : "Other";
-            case "finger" -> Touch.connected ? "On" : "Off";
-            case "tap" -> droidBridge ? (gestures ? "On" : "Off") : "Launcher";
-            case "camera" -> percent(LookSpeed.CAMERA_PERCENT);
-            case "resolution" -> percent(LookSpeed.RESOLUTION_PERCENT);
             case "version" -> FabricLoader.getInstance().getModContainer("static")
                     .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("?");
-            case "key" -> StaticClient.openKey.getTranslatedKeyMessage().getString();
             default -> "";
         };
-    }
-
-    private static String percent(int value) {
-        return value > 0 ? value + "%" : "Unknown";
     }
 
     @Override
@@ -112,8 +100,6 @@ class StaticScreen extends Screen implements Menu.Host {
             Settings.INSTANCE.color(0, Theme.DEFAULT_PRIMARY);
             Settings.INSTANCE.color(1, Theme.DEFAULT_SECONDARY);
             Settings.INSTANCE.save();
-        } else if (id.startsWith("preset_")) {
-            GameOptions.preset(minecraft, id);
         }
     }
 

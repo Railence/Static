@@ -1,6 +1,5 @@
 package dev.staticmod;
 
-import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -21,14 +20,10 @@ final class GameOptions {
         return switch (id) {
             case "fov" -> o.fov().get();
             case "bright" -> percent(o.gamma());
-            case "bob" -> on(o.bobView());
-            case "vignette" -> on(o.vignette());
             case "render" -> o.renderDistance().get();
             case "clouds" -> o.cloudStatus().get().ordinal();
             case "shadows" -> on(o.entityShadows());
             case "sensitivity" -> (int) Math.round(o.sensitivity().get() * 200);
-            case "invert_y" -> on(o.invertMouseY());
-            case "invert_x" -> on(o.invertMouseX());
             case "autojump" -> on(o.autoJump());
             case "toggle_sprint" -> on(o.toggleSprint());
             case "toggle_sneak" -> on(o.toggleCrouch());
@@ -39,17 +34,15 @@ final class GameOptions {
             case "blend" -> o.biomeBlendRadius().get();
             case "lighting" -> on(o.ambientOcclusion());
             case "vsync" -> on(o.enableVsync());
-            case "subtitles" -> on(o.showSubtitles());
-            case "chat_size" -> percent(o.chatScale());
-            case "chat_opacity" -> percent(o.chatOpacity());
-            case "attack" -> o.attackIndicator().get().ordinal();
-            case "flashes" -> on(o.hideLightningFlash());
-            case "blur" -> o.menuBackgroundBlurriness().get();
             default -> (int) Settings.INSTANCE.get(id, fallback(id));
         };
     }
 
     static void change(Minecraft client, String id, int value) {
+        if (id.equals("preset")) {
+            preset(client, value);
+            return;
+        }
         Options o = client.options;
         if (id.startsWith("vol.")) {
             o.getSoundSourceOptionInstance(SoundSource.valueOf(id.substring(4))).set(value / 100.0);
@@ -57,14 +50,10 @@ final class GameOptions {
             switch (id) {
                 case "fov" -> o.fov().set(value);
                 case "bright" -> o.gamma().set(value / 100.0);
-                case "bob" -> o.bobView().set(value > 0);
-                case "vignette" -> o.vignette().set(value > 0);
                 case "render" -> o.renderDistance().set(value);
                 case "clouds" -> o.cloudStatus().set(CloudStatus.values()[value]);
                 case "shadows" -> o.entityShadows().set(value > 0);
                 case "sensitivity" -> o.sensitivity().set(value / 200.0);
-                case "invert_y" -> o.invertMouseY().set(value > 0);
-                case "invert_x" -> o.invertMouseX().set(value > 0);
                 case "autojump" -> o.autoJump().set(value > 0);
                 case "toggle_sprint" -> o.toggleSprint().set(value > 0);
                 case "toggle_sneak" -> o.toggleCrouch().set(value > 0);
@@ -75,12 +64,6 @@ final class GameOptions {
                 case "blend" -> o.biomeBlendRadius().set(value);
                 case "lighting" -> o.ambientOcclusion().set(value > 0);
                 case "vsync" -> o.enableVsync().set(value > 0);
-                case "subtitles" -> o.showSubtitles().set(value > 0);
-                case "chat_size" -> o.chatScale().set(value / 100.0);
-                case "chat_opacity" -> o.chatOpacity().set(value / 100.0);
-                case "attack" -> o.attackIndicator().set(AttackIndicatorStatus.values()[value]);
-                case "flashes" -> o.hideLightningFlash().set(value > 0);
-                case "blur" -> o.menuBackgroundBlurriness().set(value);
                 default -> {
                     Settings.INSTANCE.set(id, value);
                     Settings.INSTANCE.save();
@@ -88,25 +71,33 @@ final class GameOptions {
                 }
             }
         }
+        if (id.equals("render") || id.equals("sim") || id.equals("particles")) {
+            // changed by hand, so no preset is highlighted any more
+            Settings.INSTANCE.set("preset", -1);
+            Settings.INSTANCE.save();
+        }
         o.save();
     }
 
-    /** Changes several settings at once. */
-    static void preset(Minecraft client, String id) {
+    /** Changes several settings at once. 0 most FPS, 1 balanced, 2 best looks. */
+    private static void preset(Minecraft client, int preset) {
         String[] ids = {"render", "sim", "particles", "clouds", "shadows", "entities", "lighting", "blend", "vsync"};
-        int[] values = switch (id) {
-            case "preset_fps" -> new int[] {6, 5, 2, 0, 0, 75, 0, 0, 0};
-            case "preset_quality" -> new int[] {16, 12, 0, 2, 1, 125, 1, 5, 0};
+        int[] values = switch (preset) {
+            case 0 -> new int[] {6, 5, 2, 0, 0, 75, 0, 0, 0};
+            case 2 -> new int[] {16, 12, 0, 2, 1, 125, 1, 5, 0};
             default -> new int[] {10, 8, 1, 1, 1, 100, 1, 2, 0};
         };
         for (int i = 0; i < ids.length; i++) {
             change(client, ids[i], values[i]);
         }
+        Settings.INSTANCE.set("preset", preset);
+        Settings.INSTANCE.save();
     }
 
     private static int fallback(String id) {
         return switch (id) {
             case "hold" -> 400;
+            case "preset" -> -1;
             case "ball.size", "hud.background" -> 1;
             case "ball.opacity" -> 65;
             case "ball.menuOpacity" -> 100;
