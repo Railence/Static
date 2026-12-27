@@ -30,14 +30,31 @@ final class LookSpeed {
      * change the resolution while playing, which resizes the window, but the screen under the
      * finger stays the same, so it is measured only once.
      */
-    static void measure(int windowWidth, int windowHeight) {
+    static void measure(int windowWidth, int windowHeight, int guiScaleSetting) {
         if (screenWidth > 0 || windowWidth <= 0 || windowHeight <= 0) {
             return;
         }
-        double scale = RESOLUTION_PERCENT > 0 ? RESOLUTION_PERCENT / 100.0 : 1;
+        double scale = realPercent(windowWidth, windowHeight, guiScaleSetting) / 100.0;
         screenWidth = windowWidth / scale;
         screenHeight = windowHeight / scale;
         System.out.println("[Static] Screen " + screenWidth + " x " + screenHeight);
+    }
+
+    /**
+     * The resolution DroidBridge really uses, which is not always the chosen number: it never
+     * goes above 100%, and never so low that Minecraft's GUI scale (0 is auto) would no longer
+     * fit and the buttons would look zoomed in.
+     */
+    private static double realPercent(int windowWidth, int windowHeight, int guiScaleSetting) {
+        double chosen = RESOLUTION_PERCENT > 0 ? Math.min(100, RESOLUTION_PERCENT) : 100;
+        double percent = chosen;
+        for (int i = 0; i < 4; i++) {
+            int fits = Math.max(1, (int) Math.min(windowWidth * 100 / percent / 320,
+                    windowHeight * 100 / percent / 240));
+            int gui = guiScaleSetting > 0 ? Math.min(guiScaleSetting, fits) : fits;
+            percent = Math.max(chosen, Math.min(100, Math.ceil(100.0 / gui)));
+        }
+        return percent;
     }
 
     /** A swipe across part of the screen, as the mouse movement DroidBridge would send at 100%. */

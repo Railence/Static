@@ -27,7 +27,7 @@ public class StaticClient implements ClientModInitializer {
 
         Touch.start();
         // read the launcher settings now, while they still match the window
-        LookSpeed.measure(0, 0);
+        LookSpeed.measure(0, 0, 0);
         ball = new FloatingBall();
         controls = new PlayTouch(ball);
 

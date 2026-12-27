@@ -55,7 +55,8 @@ public final class PlayTouch {
         if (!Touch.connected) {
             return;
         }
-        LookSpeed.measure(client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight());
+        LookSpeed.measure(client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight(),
+                client.options.guiScale().get());
         List<Touch.Finger> fingers = Touch.fingers();
         if (!fingers.isEmpty()) {
             lastTouch = System.currentTimeMillis();
