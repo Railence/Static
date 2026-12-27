@@ -128,7 +128,6 @@ public class Preview {
         public void change(String id, int v) { values.put(id, v); log.add(id + "=" + v); }
         public String info(String id) {
             return switch (id) {
-                case "status" -> "Touch on";
                 case "launcher" -> "DroidBridge";
                 case "finger" -> "On";
                 case "tap" -> "On";

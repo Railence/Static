@@ -30,9 +30,7 @@ public record Page(String name, String about, String[] icon, List<Row> rows) {
             section("Movement"),
             toggle("toggle_sprint", "Toggle sprint", "Tap once to keep running"),
             toggle("toggle_sneak", "Toggle sneak", "Tap once to keep sneaking"),
-            toggle("autojump", "Auto jump", "Jump up blocks by itself"),
-            section("Touch"),
-            slider("hold", "Hold time", "Before holding breaks", 150, 800, 50, " ms"))),
+            toggle("autojump", "Auto jump", "Jump up blocks by itself"))),
         new Page("HUD", "Info on your screen", new String[] {
             "###...###", "#.......#", "#.......#", ".........", ".........",
             ".........", "#.......#", "#.......#", "###...###"}, List.of(

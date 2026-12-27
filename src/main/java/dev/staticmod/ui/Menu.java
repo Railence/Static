@@ -132,14 +132,6 @@ public final class Menu {
         c.image("ball", x + 10, y + 8, 18, 0xFF);
         c.text("Static", x + 34, y + 13, Theme.TEXT);
 
-        String status = host.info("status");
-        int chipW = c.textWidth(status) + 20;
-        int chipX = x + w - 58 - chipW;
-        Shapes.round(c, chipX, y + 10, chipW, 14, 7, Theme.CARD);
-        Shapes.circle(c, chipX + 6, y + 14, 6, status.endsWith("off") ? Theme.WARN : Theme.GOOD,
-                status.endsWith("off") ? Theme.WARN : Theme.GOOD);
-        c.text(status, chipX + 15, y + 13, Theme.MUTED);
-
         Shapes.circle(c, x + w - 28, y + 7, 20, Theme.CARD, Theme.CARD);
         Shapes.icon(c, new String[] {
             "#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"},

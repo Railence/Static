@@ -81,7 +81,6 @@ class StaticScreen extends Screen implements Menu.Host {
     @Override
     public String info(String id) {
         return switch (id) {
-            case "status" -> Touch.detected ? "Touch on" : Touch.connected ? "Touch ready" : "Touch off";
             case "version" -> FabricLoader.getInstance().getModContainer("static")
                     .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("?");
             case "fps" -> Integer.toString(minecraft.getFps());

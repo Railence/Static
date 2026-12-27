@@ -96,7 +96,6 @@ final class GameOptions {
 
     private static int fallback(String id) {
         return switch (id) {
-            case "hold" -> 400;
             case "preset" -> -1;
             case "ball.size", "hud.background" -> 1;
             case "ball.opacity" -> 65;
