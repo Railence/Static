@@ -34,8 +34,14 @@ public final class Menu {
     private static final int CLOSE = -1;
     private static final int TAB = 0;
     private static final int ROW = 1;
-    private static final int RESIZE = 2;
+    private static final int FULL_SIZE = 2;
     private static final int PIN = 3;
+    private static final int ARROW = 4;
+    private static final int ARROW_W = 13;
+    /** A locked slider moves on only after the finger passes this much of a step. */
+    private static final double STICKY = 0.7;
+    private static final String[] LEFT = {"..#", ".#.", "#..", ".#.", "..#"};
+    private static final String[] RIGHT = {"#..", ".#.", "..#", ".#.", "#.."};
     private static final String[] STAR = {"...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", ".#...#."};
 
     private record Hit(int kind, int index, Row row, int x, int y, int w, int h) {
@@ -73,6 +79,14 @@ public final class Menu {
     private double pressY;
     private double pressScroll;
     private int slideValue;
+    /** The last value the finger rested on, and when the value last changed. */
+    private int heldValue;
+    private boolean held;
+    private long changedAt;
+    /** Menu size, 0.25 to 1, and the point it shrinks towards. */
+    private double zoom = 1;
+    private double midX;
+    private double midY;
 
     private long opened = -1;
     private long toastUntil;
@@ -111,12 +125,15 @@ public final class Menu {
         hits.clear();
         Shapes.rect(c, 0, 0, width, height, Theme.BACKDROP);
 
-        MenuBox box = MenuBox.load(store, width, height);
-        int w = box.w();
-        int h = box.h();
-        int x = box.x();
-        int y = box.y() + (int) Math.round((1 - opening(time)) * 8);
+        int w = Math.min(width - 16, 430);
+        int h = Math.min(height - 10, 256);
+        int x = (width - w) / 2;
+        int y = (height - h) / 2 + (int) Math.round((1 - opening(time)) * 8);
+        zoom = Math.max(25, Math.min(100, store.get("menu.scale", 100))) / 100.0;
+        midX = width / 2.0;
+        midY = height / 2.0;
 
+        c.zoom(zoom, midX, midY);
         Shapes.shadow(c, x, y, w, h, 14);
         Shapes.round(c, x, y, w, h, 14, Theme.PANEL_TOP, Theme.PANEL_BOTTOM);
         Shapes.outline(c, x, y, w, h, 14, Theme.EDGE);
@@ -126,6 +143,16 @@ public final class Menu {
         sidebar(c, x + 6, y + 32, side - 6, h - 38);
         page(c, x + side + 6, y + 32, w - side - 12, h - 38);
         toast(c, x + side + 6, y + h - 24, w - side - 12);
+        c.unzoom();
+
+        // a tiny menu is hard to tap, so a normal sized way back sits above it
+        if (zoom < 0.6) {
+            int bw = c.textWidth("Full Size") + 20;
+            int bx = (width - bw) / 2;
+            Shapes.round(c, bx, 8, bw, 20, 10, Theme.ACCENT);
+            Shapes.centered(c, "Full Size", width / 2, 14, Theme.ON_ACCENT);
+            hits.add(new Hit(FULL_SIZE, 0, null, bx, 8, bw, 20));
+        }
     }
 
     private void header(Canvas c, int x, int y, int w) {
@@ -137,11 +164,6 @@ public final class Menu {
             "#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"},
                 x + w - 21, y + 14, Theme.MUTED);
         hits.add(new Hit(CLOSE, 0, null, x + w - 36, y, 36, 32));
-
-        Shapes.circle(c, x + w - 52, y + 7, 20, Theme.CARD, Theme.CARD);
-        Shapes.icon(c, new String[] {"....###", ".....##", "....#.#", ".......", "#.#....", "##.....", "###...."},
-                x + w - 45, y + 14, Theme.MUTED);
-        hits.add(new Hit(RESIZE, 0, null, x + w - 56, y, 20, 32));
     }
 
     private void sidebar(Canvas c, int x, int y, int w, int h) {
@@ -271,6 +293,13 @@ public final class Menu {
                         hits.add(new Hit(PIN, i, row, still + 4, Math.max(rowY, contentTop), 17,
                                 Math.min(rowY + 16, contentBottom) - Math.max(rowY, contentTop)));
                     }
+                    int arrowTop = Math.max(rowY + 22, contentTop);
+                    int arrowH = Math.min(rowY + row.height(), contentBottom) - arrowTop;
+                    if (row.kind() == Row.Kind.SLIDER && arrowH > 0) {
+                        // before the row, so the arrows win over it
+                        hits.add(new Hit(ARROW, -1, row, still + 2, arrowTop, ARROW_W + 6, arrowH));
+                        hits.add(new Hit(ARROW, 1, row, still + cardW - ARROW_W - 8, arrowTop, ARROW_W + 6, arrowH));
+                    }
                     hits.add(new Hit(ROW, i, row, still, top, cardW, bottom - top));
                 }
             }
@@ -387,15 +416,37 @@ public final class Menu {
                 } else {
                     share = glide(row.id(), share);
                 }
-                int knob = x + (int) Math.round(share * (w - 11));
-                Shapes.round(c, x, y + 30, w, 5, 3, Theme.TRACK);
-                Shapes.round(c, x, y + 30, knob - x + 6, 5, 3, Theme.ACCENT);
+                arrow(c, x, y + 26, LEFT);
+                arrow(c, x + w - ARROW_W, y + 26, RIGHT);
+                int tx = x + ARROW_W + 3;
+                int tw = w - 2 * (ARROW_W + 3);
+                int knob = tx + (int) Math.round(share * (tw - 11));
+                Shapes.round(c, tx, y + 30, tw, 5, 3, Theme.TRACK);
+                Shapes.round(c, tx, y + 30, knob - tx + 6, 5, 3, Theme.ACCENT);
+                if (locks(row)) {
+                    int stops = (row.max() - row.min()) / row.step();
+                    for (int i = 0; i <= stops; i++) {
+                        int at = tx + (int) Math.round(5.5 + i * (tw - 11) / (double) stops) - 1;
+                        int dot = at < knob + 5 ? Theme.WHITE : Theme.ACCENT;
+                        Shapes.circle(c, at, y + 31, 3, dot, dot);
+                    }
+                }
                 Shapes.circle(c, knob - 1, y + 26, 13, Theme.ACCENT, Theme.ACCENT);
                 Shapes.circle(c, knob + 1, y + 28, 9, Theme.WHITE, Theme.WHITE);
             }
             default -> {
             }
         }
+    }
+
+    private static void arrow(Canvas c, int x, int y, String[] picture) {
+        Shapes.round(c, x, y, ARROW_W, ARROW_W, 4, Theme.ACCENT_PALE);
+        Shapes.icon(c, picture, x + 5, y + 4, Theme.ACCENT);
+    }
+
+    /** Sliders that count things lock to their numbers; percent sliders move freely. */
+    private static boolean locks(Row row) {
+        return !row.unit().equals("%");
     }
 
     private void toast(Canvas c, int x, int y, int w) {
@@ -418,8 +469,33 @@ public final class Menu {
         return null;
     }
 
-    public void down(double x, double y) {
+    /** Where a finger is on the menu as drawn at full size. */
+    private double menuX(double x) {
+        return midX + (x - midX) / zoom;
+    }
+
+    private double menuY(double y) {
+        return midY + (y - midY) / zoom;
+    }
+
+    public void down(double sx, double sy) {
+        Hit full = find(sx, sy);
+        if (full != null && full.kind() == FULL_SIZE) {
+            pressed = full;
+            drag = Drag.NONE;
+            zone = 0;
+            inContent = false;
+            inSide = false;
+            pressX = sx;
+            pressY = sy;
+            return;
+        }
+        double x = menuX(sx);
+        double y = menuY(sy);
         pressed = find(x, y);
+        if (pressed != null && pressed.kind() == FULL_SIZE) {
+            pressed = null; // its place is in screen units, not menu units
+        }
         inContent = x >= contentLeft && x < contentRight && y >= contentTop && y < contentBottom;
         drag = Drag.NONE;
         zone = 0;
@@ -434,14 +510,22 @@ public final class Menu {
     }
 
     /** Sideways on a slider slides it; anything else in the page scrolls. */
-    public void move(double x, double y) {
+    public void move(double sx, double sy) {
+        if (pressed != null && pressed.kind() == FULL_SIZE) {
+            return;
+        }
+        double x = menuX(sx);
+        double y = menuY(sy);
         double dx = x - pressX;
         double dy = y - pressY;
-        if (drag == Drag.NONE && Math.hypot(dx, dy) > 3) {
+        if (drag == Drag.NONE && Math.hypot(dx, dy) * zoom > 3) {
             if (zone > 0) {
                 drag = Drag.PICK;
             } else if (isSlider(pressed) && Math.abs(dx) > Math.abs(dy)) {
                 drag = Drag.SLIDE;
+                slideValue = host.value(pressed.row().id());
+                held = false;
+                changedAt = now;
             } else if (inContent || inSide) {
                 drag = Drag.SCROLL;
             }
@@ -449,7 +533,7 @@ public final class Menu {
         if (drag == Drag.PICK) {
             picker.drag(host, zone, x, y, rowX(pressed), rowTop(pressed), pressed.w() - 16);
         } else if (drag == Drag.SLIDE) {
-            slideValue = valueAt(pressed, x);
+            slide(x);
         } else if (drag == Drag.SCROLL) {
             if (inSide) {
                 sideScroll = Math.max(0, Math.min(sideMax, pressSide - dy));
@@ -459,11 +543,35 @@ public final class Menu {
         }
     }
 
-    public void up(double x, double y) {
+    private void slide(double x) {
+        Row row = pressed.row();
+        int value = valueAt(pressed, x);
+        if (locks(row) && Math.abs(stopAt(pressed, x) - (slideValue - row.min()) / (double) row.step()) <= STICKY) {
+            return;
+        }
+        if (value == slideValue) {
+            return;
+        }
+        if (now - changedAt >= 200) {
+            heldValue = slideValue;
+            held = true;
+        }
+        slideValue = value;
+        changedAt = now;
+    }
+
+    public void up(double sx, double sy) {
         Hit hit = pressed;
+        double x = hit != null && hit.kind() == FULL_SIZE ? sx : menuX(sx);
+        double y = hit != null && hit.kind() == FULL_SIZE ? sy : menuY(sy);
         if (drag == Drag.PICK) {
             host.saveColors();
         } else if (drag == Drag.SLIDE) {
+            // a finger often rolls one step while lifting off; go back to where it rested
+            if (locks(hit.row()) && held && now - changedAt < 90
+                    && Math.abs(slideValue - heldValue) == hit.row().step()) {
+                slideValue = heldValue;
+            }
             host.change(hit.row().id(), slideValue);
         } else if (drag == Drag.NONE && hit != null && hit.has(x, y)) {
             tap(hit, x, y);
@@ -479,8 +587,14 @@ public final class Menu {
     private void tap(Hit hit, double x, double y) {
         if (hit.kind() == CLOSE) {
             host.close();
-        } else if (hit.kind() == RESIZE) {
-            host.press("resize");
+        } else if (hit.kind() == FULL_SIZE) {
+            host.change("menu.scale", 100);
+        } else if (hit.kind() == ARROW) {
+            Row row = hit.row();
+            // FOV locks to fives when dragged; the arrows still reach every number
+            int by = row.id().equals("fov") ? 1 : row.step();
+            int value = host.value(row.id()) + hit.index() * by;
+            host.change(row.id(), Math.max(row.min(), Math.min(row.max(), value)));
         } else if (isColors(hit)) {
             picker.tap(host, x, y, rowX(hit), rowTop(hit), hit.w() - 16);
         } else if (hit.kind() == TAB) {
@@ -537,12 +651,17 @@ public final class Menu {
         return hit != null && hit.kind() == ROW && hit.row().kind() == Row.Kind.SLIDER;
     }
 
-    private static int valueAt(Hit hit, double x) {
-        int trackX = hit.x() + 8;
-        int trackW = hit.w() - 16;
+    /** How many steps along the track the finger is, not rounded. */
+    private static double stopAt(Hit hit, double x) {
+        int trackX = hit.x() + 8 + ARROW_W + 3;
+        int trackW = hit.w() - 16 - 2 * (ARROW_W + 3);
         double share = Math.max(0, Math.min(1, (x - trackX - 5) / (trackW - 11)));
         Row row = hit.row();
-        int steps = (int) Math.round(share * (row.max() - row.min()) / row.step());
-        return Math.min(row.max(), row.min() + steps * row.step());
+        return share * (row.max() - row.min()) / row.step();
+    }
+
+    private static int valueAt(Hit hit, double x) {
+        Row row = hit.row();
+        return Math.min(row.max(), row.min() + (int) Math.round(stopAt(hit, x)) * row.step());
     }
 }

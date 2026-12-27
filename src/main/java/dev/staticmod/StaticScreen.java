@@ -94,8 +94,6 @@ class StaticScreen extends Screen implements Menu.Host {
     public void press(String id) {
         if (id.equals("edit_hud")) {
             minecraft.gui.setScreen(new HudEditScreen(this));
-        } else if (id.equals("resize")) {
-            minecraft.gui.setScreen(new ResizeScreen(this));
         } else if (id.equals("ball_reset")) {
             StaticClient.ball.resetPosition();
         } else if (id.equals("reset_colors")) {

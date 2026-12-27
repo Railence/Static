@@ -109,6 +109,19 @@ final class McCanvas implements Canvas {
         g.disableScissor();
     }
 
+    @Override
+    public void zoom(double factor, double x, double y) {
+        g.pose().pushMatrix();
+        g.pose().translate((float) x, (float) y);
+        g.pose().scale((float) factor);
+        g.pose().translate((float) -x, (float) -y);
+    }
+
+    @Override
+    public void unzoom() {
+        g.pose().popMatrix();
+    }
+
     private int fade(int argb) {
         return ((int) ((argb >>> 24) * opacity) << 24) | (argb & 0xFFFFFF);
     }

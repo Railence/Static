@@ -55,7 +55,7 @@ public class StaticClient implements ClientModInitializer {
 
         // Floating ball on every menu screen
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (screen instanceof StaticScreen || screen instanceof HudEditScreen || screen instanceof ResizeScreen) {
+            if (screen instanceof StaticScreen || screen instanceof HudEditScreen) {
                 return;
             }
             ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) ->

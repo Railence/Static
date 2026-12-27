@@ -117,11 +117,22 @@ public class Preview {
         public void clip(int x1, int y1, int x2, int y2) { g.setClip(x1 * s, y1 * s, (x2 - x1) * s, (y2 - y1) * s); }
 
         public void unclip() { g.setClip(null); }
+
+        private java.awt.geom.AffineTransform before;
+
+        public void zoom(double f, double x, double y) {
+            before = g.getTransform();
+            g.translate(x * s, y * s);
+            g.scale(f, f);
+            g.translate(-x * s, -y * s);
+        }
+
+        public void unzoom() { g.setTransform(before); }
     }
 
     static final class Host implements Menu.Host {
         final Map<String, Integer> values = new HashMap<>(Map.of("render", 12, "sim", 8, "bright", 50,
-                "fov", 70, "bob", 1, "clouds", 2, "ball.size", 1, "ball.opacity", 65, "preset", -1));
+                "fov", 70, "menu.scale", 100, "bob", 1, "clouds", 2, "ball.size", 1, "ball.opacity", 65, "preset", -1));
         final java.util.List<String> log = new ArrayList<>();
 
         public int value(String id) { return values.getOrDefault(id, 0); }
@@ -282,27 +293,61 @@ public class Preview {
         painter.color(0, Theme.DEFAULT_PRIMARY);
         painter.color(1, Theme.DEFAULT_SECONDARY);
 
-        Memory memory = new Memory();
-        boolean[] finished = {false};
-        MenuResizer resizer = new MenuResizer(memory, () -> finished[0] = true);
-        Screen resize = new Screen(585, 270, 2);
-        resizer.draw(resize, 585, 270);
-        save(resize, "out/585-resize");
-        resizer.down(500, 256);
-        resizer.move(440, 216);
-        resizer.up(440, 216);
-        check(memory.map.get("menu.w") == 370 && memory.map.get("menu.h") == 216, "corner resizes the menu");
-        resizer.draw(resize, 585, 270);
-        resizer.down(120, 60);
-        resizer.move(20, 20);
-        resizer.up(20, 20);
-        check(memory.map.get("menu.x") == 0 && memory.map.get("menu.y") == 0, "menu can be moved, and stops at the edge");
-        memory.set("menu.w", 10);
-        memory.set("menu.h", 10);
-        save(render(new Menu(new Host(), memory, 5), 585, 270, 0), "out/585-smallest");
-        resizer.draw(resize, 585, 270);
-        resizer.down(140 + 39, 95 + 8);
-        resizer.up(140 + 39, 95 + 8);
-        check(finished[0], "Done leaves the resize screen");
+        // locked sliders, arrows and menu size. Render distance is the second row of Video.
+        Host drag = new Host();
+        Memory size = new Memory();
+        Menu video = new Menu(drag, size, 1);
+        render(video, 585, 270, 0);
+        render(video, 585, 270, 1000);
+        int rowY = 7 + 32 + 26 + 16 + 43 + 33;
+        // card starts x=183 w=312; track starts at 207 and is 264 wide, 30 stops
+        double stop = (264 - 11) / 30.0;
+        double at12 = 207 + 5 + 10 * stop;
+        video.down(at12, rowY);
+        video.move(at12 + 0.6 * stop + 3, rowY);        // 3 units of drag start, then past the lock
+        render(video, 585, 270, 1100);
+        video.move(at12 + 1 * stop, rowY);
+        render(video, 585, 270, 1500);                  // rest on 13
+        video.move(at12 + 1.6 * stop, rowY);            // a little wobble stays on 13
+        video.up(at12 + 1.6 * stop, rowY);
+        check(drag.values.get("render") == 13, "locked slider ignores a small wobble: " + drag.values.get("render"));
+        render(video, 585, 270, 1600);
+        video.down(at12, rowY);
+        video.move(at12 + 3 * stop, rowY);              // to 15
+        render(video, 585, 270, 2000);
+        video.move(at12 + 4 * stop, rowY);              // rolls to 16 as the finger lifts
+        render(video, 585, 270, 2030);
+        video.up(at12 + 4 * stop, rowY);
+        check(drag.values.get("render") == 15, "lift-off slip is undone: " + drag.values.get("render"));
+        render(video, 585, 270, 2100);
+        tap(video, 183 + 14, rowY);
+        check(drag.values.get("render") == 14, "left arrow steps down");
+        render(video, 585, 270, 2200);
+        tap(video, 183 + 312 - 14, rowY);
+        check(drag.values.get("render") == 15, "right arrow steps up");
+        render(video, 585, 270, 2300);
+        tap(video, 183 + 312 - 14, rowY + 80);
+        check(drag.values.get("fov") == 71, "FOV arrow steps by one: " + drag.values.get("fov"));
+        save(render(video, 585, 270, 2400), "out/585-video");
+        save(render(new Menu(new Host(), size, 2), 585, 270, 0), "out/585-controls0");
+
+        size.set("menu.scale", 50);
+        Host small = new Host();
+        Menu shrunk = new Menu(small, size, 1);
+        render(shrunk, 585, 270, 0);
+        save(render(shrunk, 585, 270, 1000), "out/585-half");
+        tap(shrunk, 292.5 + (183 + 312 - 14 - 292.5) * 0.5, 135 + (rowY - 135) * 0.5);
+        check(small.values.get("render") == 13, "taps land right on a smaller menu: " + small.values.get("render"));
+        tap(shrunk, 292, 18);
+        check(small.values.get("menu.scale") == 100, "Full Size button restores a tiny menu");
+        size.set("menu.scale", 25);
+        Menu tiny = new Menu(new Host(), size, 5);
+        render(tiny, 585, 270, 0);
+        save(render(tiny, 585, 270, 1000), "out/585-smallest");
+        size.set("menu.scale", 100);
+        Menu settings = new Menu(new Host(), size, 5);
+        render(settings, 585, 270, 0);
+        settings.wheel(-20);
+        save(render(settings, 585, 270, 1000), "out/585-menusize");
     }
 }

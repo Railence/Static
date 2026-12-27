@@ -40,7 +40,7 @@ public record Row(Kind kind, String id, String name, String help,
     }
 
     static Row colors() {
-        return new Row(Kind.COLORS, "", "Colours", "", 0, 0, 1, "", null);
+        return new Row(Kind.COLORS, "", "Colors", "", 0, 0, 1, "", null);
     }
 
     boolean canPin() {

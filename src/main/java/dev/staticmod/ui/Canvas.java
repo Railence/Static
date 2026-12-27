@@ -31,4 +31,9 @@ public interface Canvas {
     void clip(int x1, int y1, int x2, int y2);
 
     void unclip();
+
+    /** Draws everything until unzoom() bigger or smaller around the point (x, y). */
+    void zoom(double factor, double x, double y);
+
+    void unzoom();
 }
