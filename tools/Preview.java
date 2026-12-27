@@ -132,7 +132,7 @@ public class Preview {
 
     static final class Host implements Menu.Host {
         final Map<String, Integer> values = new HashMap<>(Map.of("render", 12, "sim", 8, "bright", 50,
-                "fov", 70, "menu.scale", 100, "bob", 1, "clouds", 2, "ball.size", 1, "ball.opacity", 65, "preset", -1));
+                "fov", 70, "menu.scale", 100, "ball.holdTime", 10, "bob", 1, "clouds", 2, "ball.size", 1, "ball.opacity", 65, "preset", -1));
         final java.util.List<String> log = new ArrayList<>();
 
         public int value(String id) { return values.getOrDefault(id, 0); }
@@ -145,6 +145,7 @@ public class Preview {
                 case "camera" -> "100%";
                 case "resolution" -> "50%";
                 case "version" -> "0.7.0";
+                case "ball.key" -> keys().get(chosenKey);
                 case "key" -> "Right Shift";
                 case "fps" -> "60";
                 case "ping" -> "42 ms";
@@ -159,6 +160,10 @@ public class Preview {
         public int color(int slot) { return colors[slot]; }
         public void color(int slot, int rgb) { colors[slot] = rgb; Theme.apply(colors[0], colors[1]); }
         public void saveColors() { log.add("saved colours"); }
+        int chosenKey;
+        public java.util.List<String> keys() { return java.util.List.of("Esc", "Jump", "Sneak", "Drop Selected Item"); }
+        public int key() { return chosenKey; }
+        public void key(int i) { chosenKey = i; }
     }
 
     static void check(boolean ok, String what) {
@@ -236,6 +241,21 @@ public class Preview {
         check(menu.tab() == 6, "all tabs fit without scrolling: " + menu.tab());
         render(menu, 585, 270, 2400);
         render(menu, 585, 270, 2500);
+        // Ball tab: section, action (43), hold time (40), keybind (27), section, then size
+        tap(menu, 183 + 8 + 3 * 74 + 20, top + 32);     // Action: Menu
+        check(host.values.get("ball.hold") == 3, "hold action can be chosen");
+        render(menu, 585, 270, 2550);
+        save(render(menu, 585, 270, 2600), "out/585-ball-hold");
+        tap(menu, 300, top + 43 + 40 + 10);             // Keybind: Change
+        save(render(menu, 585, 270, 2700), "out/585-keys");
+        tap(menu, 300, 7 + 32 + 26 + 16 + 3 * 22 + 8);  // section, Back, Esc, Jump, Sneak
+        check(host.chosenKey == 2, "a key can be picked: " + host.chosenKey);
+        render(menu, 585, 270, 2800);
+        menu.wheel(-20);
+        render(menu, 585, 270, 2850);
+        menu.wheel(20);
+        menu.wheel(-(43 + 40 + 27 + 16) / 24.0);
+        render(menu, 585, 270, 2900);
         tap(menu, 183 + 8 + 3 * 74 + 20, top + 32);     // Size: Huge
         check(host.values.get("ball.size") == 3, "choice can be tapped");
         tap(menu, 77 + 430 - 18, 7 + 16);
@@ -292,6 +312,32 @@ public class Preview {
         save(render(colours, 585, 270, 1200), "out/585-white");
         painter.color(0, Theme.DEFAULT_PRIMARY);
         painter.color(1, Theme.DEFAULT_SECONDARY);
+
+        Hold hold = new Hold();
+        hold.start(1000);
+        check(!hold.due(1900, 1000) && hold.due(2000, 1000) && !hold.due(3000, 1000), "a hold fires once, on time");
+        hold.start(1000);
+        hold.moved();
+        check(!hold.due(5000, 1000), "a dragged ball never fires");
+        BallMenu left = BallMenu.beside(0, 100, 30, 585, 270);
+        BallMenu right = BallMenu.beside(555, 240, 30, 585, 270);
+        check(left.x() == 34 && right.x() + BallMenu.W <= 555 && right.y() + BallMenu.H <= 268, "pop-up opens where there is room");
+        check(left.hit(40, left.y() + 10) == 0 && left.hit(40, left.y() + 32) == 1 && left.hit(5, 5) == -1, "pop-up buttons");
+        Screen pop = render(new Menu(new Host(), new Memory(), 1), 585, 270, 0);
+        left.draw(pop, "Jump", -2);
+        BallMenu.notice(pop, "Screenshot: not added yet", 585);
+        save(pop, "out/585-popup");
+
+        Host odd = new Host();
+        odd.values.put("fov", 108);
+        Menu fov = new Menu(odd, new Memory(), 1);
+        render(fov, 585, 270, 0);
+        render(fov, 585, 270, 1000);
+        int fovY = 7 + 32 + 26 + 16 + 43 + 33 + 80;
+        fov.down(420, fovY);
+        fov.move(520, fovY);
+        fov.up(520, fovY);
+        check(odd.values.get("fov") == 110, "a value between stops still drags to the end: " + odd.values.get("fov"));
 
         // locked sliders, arrows and menu size. Render distance is the second row of Video.
         Host drag = new Host();

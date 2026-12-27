@@ -27,6 +27,13 @@ public final class Menu {
         void color(int slot, int rgb);
 
         void saveColors();
+
+        /** Names of everything the ball's Keybind action can press. */
+        List<String> keys();
+
+        int key();
+
+        void key(int index);
     }
 
     private enum Drag { NONE, SLIDE, SCROLL, PICK }
@@ -56,6 +63,9 @@ public final class Menu {
     private int zone;
     private final List<Hit> hits = new ArrayList<>();
     private int tab;
+    /** True while the list of keys covers the page. */
+    private boolean picking;
+    private double scrollBefore;
     private double scroll;
     private double maxScroll;
     private double sideScroll;
@@ -225,6 +235,16 @@ public final class Menu {
 
     /** The rows of the open tab. Home is the banner, two quick rows and whatever is pinned. */
     private List<Row> rows() {
+        if (picking) {
+            List<Row> list = new ArrayList<>();
+            list.add(Row.section("Choose a Key"));
+            list.add(Row.key(-1, "Back"));
+            List<String> keys = host.keys();
+            for (int i = 0; i < keys.size(); i++) {
+                list.add(Row.key(i, keys.get(i)));
+            }
+            return list;
+        }
         if (tab > 0) {
             return Page.ALL.get(tab).rows();
         }
@@ -341,6 +361,17 @@ public final class Menu {
             hero(c, x - 8, y, w + 16);
             return;
         }
+        if (row.kind() == Row.Kind.KEY) {
+            boolean chosen = row.min() == host.key();
+            if (chosen) {
+                Shapes.round(c, x - 4, y + 2, w + 8, row.height() - 4, 7, Theme.ACCENT_PALE);
+            }
+            c.text(Shapes.fit(c, row.name(), w - 50), x, y + 7, row.min() < 0 ? Theme.ACCENT : Theme.TEXT);
+            if (chosen) {
+                c.text("Selected", x + w - c.textWidth("Selected"), y + 7, Theme.ACCENT);
+            }
+            return;
+        }
         if (row.kind() == Row.Kind.HINT) {
             Shapes.centered(c, Shapes.fit(c, row.name(), w), x + w / 2, y + 9, Theme.MUTED);
             return;
@@ -365,7 +396,7 @@ public final class Menu {
             case SLIDER -> {
                 number = drag == Drag.SLIDE && pressed != null && pressed.row() == row
                         ? slideValue : host.value(row.id());
-                value = number + row.unit();
+                value = row.unit().equals(" s") ? number / 10.0 + " s" : number + row.unit();
             }
             default -> {
             }
@@ -379,7 +410,8 @@ public final class Menu {
         int nameW = w - star - (right > 0 ? right + 6 : 0) - valueW;
         c.text(Shapes.fit(c, row.name(), nameW), x + star, y + 5, Theme.TEXT);
         int helpW = row.kind() == Row.Kind.SLIDER || row.kind() == Row.Kind.CHOICE ? w : w - right - 6;
-        c.text(Shapes.fit(c, row.help(), helpW), x, y + 16, Theme.FAINT);
+        String help = row.id().equals("ball.key") ? "Presses: " + host.info(row.id()) : row.help();
+        c.text(Shapes.fit(c, help, helpW), x, y + 16, Theme.FAINT);
 
         switch (row.kind()) {
             case SWITCH -> {
@@ -546,7 +578,7 @@ public final class Menu {
     private void slide(double x) {
         Row row = pressed.row();
         int value = valueAt(pressed, x);
-        if (locks(row) && Math.abs(stopAt(pressed, x) - (slideValue - row.min()) / (double) row.step()) <= STICKY) {
+        if (locks(row) && (slideValue - row.min()) % row.step() == 0 && Math.abs(stopAt(pressed, x) - (slideValue - row.min()) / (double) row.step()) <= STICKY) {
             return;
         }
         if (value == slideValue) {
@@ -598,7 +630,8 @@ public final class Menu {
         } else if (isColors(hit)) {
             picker.tap(host, x, y, rowX(hit), rowTop(hit), hit.w() - 16);
         } else if (hit.kind() == TAB) {
-            if (tab != hit.index()) {
+            if (tab != hit.index() || picking) {
+                picking = false;
                 tab = hit.index();
                 switched = now;
                 moving.clear();
@@ -609,6 +642,16 @@ public final class Menu {
         } else if (hit.kind() == PIN) {
             store.set("fav." + hit.row().id(), pinned(hit.row()) ? 0 : 1);
             store.save();
+        } else if (hit.row().kind() == Row.Kind.KEY) {
+            if (hit.row().min() >= 0) {
+                host.key(hit.row().min());
+            }
+            picking = false;
+            scroll = scrollBefore;
+        } else if (hit.row().id().equals("ball.key")) {
+            picking = true;
+            scrollBefore = scroll;
+            scroll = 0;
         } else if (hit.row().kind() == Row.Kind.BUTTON) {
             host.press(hit.row().id());
             if (hit.row().id().startsWith("preset") || hit.row().id().endsWith("reset")

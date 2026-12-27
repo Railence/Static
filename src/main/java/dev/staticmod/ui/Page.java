@@ -65,6 +65,10 @@ public record Page(String name, String about, String[] icon, List<Row> rows) {
         new Page("Ball", "Floating button settings", new String[] {
             "..#####..", ".#.....#.", "#..###..#", "#.#####.#", "#.#####.#",
             "#.#####.#", "#..###..#", ".#.....#.", "..#####.."}, List.of(
+            section("Hold Action"),
+            choice("ball.hold", "Action", "What holding the ball does", "Off", "Screenshot", "Keybind", "Menu"),
+            slider("ball.holdTime", "Hold Time", "How long to hold the ball", 5, 50, 5, " s"),
+            button("ball.key", "Keybind", "", "Change"),
             section("Look"),
             choice("ball.size", "Size", "Size of the ball", "Small", "Medium", "Big", "Huge"),
             slider("ball.opacity", "Opacity In-Game", "Visibility while playing", 20, 100, 5, "%"),

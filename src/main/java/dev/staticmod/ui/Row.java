@@ -3,7 +3,7 @@ package dev.staticmod.ui;
 /** One line of a menu page. Every value is a whole number: switches are 0 or 1, choices count from 0. */
 public record Row(Kind kind, String id, String name, String help,
                   int min, int max, int step, String unit, String[] choices) {
-    public enum Kind { SECTION, SLIDER, SWITCH, CHOICE, BUTTON, INFO, COLORS, HERO, HINT }
+    public enum Kind { SECTION, SLIDER, SWITCH, CHOICE, BUTTON, INFO, COLORS, HERO, HINT, KEY }
 
     static Row section(String name) {
         return new Row(Kind.SECTION, "", name, "", 0, 0, 1, "", null);
@@ -39,6 +39,11 @@ public record Row(Kind kind, String id, String name, String help,
         return new Row(Kind.HINT, "", text, "", 0, 0, 1, "", null);
     }
 
+    /** One entry in the list of keys; its place in the list is kept in min. */
+    static Row key(int index, String name) {
+        return new Row(Kind.KEY, "", name, "", index, index, 1, "", null);
+    }
+
     static Row colors() {
         return new Row(Kind.COLORS, "", "Colors", "", 0, 0, 1, "", null);
     }
@@ -52,6 +57,7 @@ public record Row(Kind kind, String id, String name, String help,
             case SECTION -> 16;
             case SLIDER -> 40;
             case CHOICE -> 43;
+            case KEY -> 22;
             case COLORS -> ColorPicker.HEIGHT;
             case HERO -> 72;
             default -> 27;

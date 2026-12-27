@@ -53,6 +53,11 @@ public final class PlayTouch {
     /** Called once every frame. */
     public void frame(Minecraft client) {
         if (!Touch.connected) {
+            // if finger input stops, nothing must stay held down
+            gestures.cancel();
+            ball.stopTouch();
+            ballFinger = -1;
+            lookFinger = -1;
             return;
         }
         LookSpeed.measure(client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight(),

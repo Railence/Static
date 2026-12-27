@@ -1,6 +1,7 @@
 package dev.staticmod;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.staticmod.ui.Hold;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -16,7 +17,7 @@ class FloatingBall {
     /** Extra touch area around the ball, on every side. */
     private static final int TOUCH_PADDING = 10;
     /** A finger that stays this close to where it landed was tapping, not dragging. */
-    private static final int TAP_SLOP = 4;
+    private static final int TAP_SLOP = 6;
     /** One picture per size and GUI scale, made once so drawing creates nothing. */
     private static final Identifier[][] PICTURES = new Identifier[SIZES.length][4];
 
@@ -32,7 +33,7 @@ class FloatingBall {
     private double shareX = 0.0;
     private double shareY = 0.4;
     private boolean held;
-    private boolean moved;
+    private final Hold hold = new Hold();
     private double startX;
     private double startY;
     private double offsetX;
@@ -96,6 +97,14 @@ class FloatingBall {
                 (int) Math.round(shareY * (height - size) * scale),
                 0, 0, pixels, pixels, picture, picture, picture, picture, (opacity * 255 / 100) << 24 | 0xFFFFFF);
         graphics.pose().popMatrix();
+        double progress = holdProgress();
+        if (progress > 0) {
+            int left = x(width);
+            int below = y(height) + size + 2;
+            int top = below + 3 <= height ? below : y(height) - 5;
+            graphics.fill(left, top, left + size, top + 3, 0x90000000);
+            graphics.fill(left, top, left + (int) Math.round(size * progress), top + 3, 0xFFFFFFFF);
+        }
     }
 
     private boolean touched;
@@ -113,7 +122,7 @@ class FloatingBall {
     /** A finger landed on the ball while playing. */
     void grab(double px, double py, int width, int height) {
         touched = true;
-        moved = false;
+        hold.start(System.currentTimeMillis());
         startX = px;
         startY = py;
         startShareX = shareX;
@@ -129,7 +138,10 @@ class FloatingBall {
     /** The finger left the ball. Returns true if it was a tap. */
     boolean letGo() {
         touched = false;
-        if (!moved) {
+        if (hold.fired()) {
+            return false; // the hold already did its job
+        }
+        if (!hold.hasMoved()) {
             putBack();
             return true;
         }
@@ -143,8 +155,11 @@ class FloatingBall {
 
     /** The ball follows from the very first movement. */
     private void move(double px, double py, int width, int height) {
+        if (hold.fired()) {
+            return;
+        }
         if (Math.abs(px - startX) > TAP_SLOP || Math.abs(py - startY) > TAP_SLOP) {
-            moved = true;
+            hold.moved();
         }
         if (!is("ball.lock")) {
             shareX = clamp((px - offsetX) / Math.max(1, width - size()), 1);
@@ -156,6 +171,42 @@ class FloatingBall {
     private void putBack() {
         shareX = startShareX;
         shareY = startShareY;
+    }
+
+    private static long holdMillis() {
+        return 100L * Math.max(5, Math.min(50, (int) Settings.INSTANCE.get("ball.holdTime", 10)));
+    }
+
+    /** True once, when a finger has rested on the ball long enough and an action is chosen. */
+    boolean holdDue() {
+        if (!(held || touched) || !is("ball.hold") || !hold.due(System.currentTimeMillis(), holdMillis())) {
+            return false;
+        }
+        putBack();
+        return true;
+    }
+
+    /** How full the bar under the ball is, 0 to 1. */
+    double holdProgress() {
+        return (held || touched) && is("ball.hold")
+                ? hold.progress(System.currentTimeMillis(), holdMillis()) : 0;
+    }
+
+    /** The screen under a press went away, so its release will never come. */
+    void cancelPress() {
+        held = false;
+    }
+
+    int left(int width) {
+        return x(width);
+    }
+
+    int top(int height) {
+        return y(height);
+    }
+
+    static int diameter() {
+        return size();
     }
 
     boolean press(MouseButtonEvent event, int width, int height) {
@@ -170,7 +221,7 @@ class FloatingBall {
             return false;
         }
         held = true;
-        moved = false;
+        hold.start(System.currentTimeMillis());
         startX = event.x();
         startY = event.y();
         startShareX = shareX;
@@ -193,7 +244,10 @@ class FloatingBall {
             return Release.NOT_OURS;
         }
         held = false;
-        if (!moved) {
+        if (hold.fired()) {
+            return Release.DRAGGED;
+        }
+        if (!hold.hasMoved()) {
             putBack();
             return Release.TAP;
         }

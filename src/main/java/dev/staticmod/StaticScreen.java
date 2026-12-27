@@ -81,6 +81,7 @@ class StaticScreen extends Screen implements Menu.Host {
     @Override
     public String info(String id) {
         return switch (id) {
+            case "ball.key" -> KeyActions.label(minecraft);
             case "version" -> FabricLoader.getInstance().getModContainer("static")
                     .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("?");
             case "fps" -> Integer.toString(minecraft.getFps());
@@ -122,6 +123,21 @@ class StaticScreen extends Screen implements Menu.Host {
     @Override
     public void saveColors() {
         Settings.INSTANCE.save();
+    }
+
+    @Override
+    public java.util.List<String> keys() {
+        return KeyActions.labels(minecraft);
+    }
+
+    @Override
+    public int key() {
+        return KeyActions.chosen(minecraft);
+    }
+
+    @Override
+    public void key(int index) {
+        KeyActions.choose(minecraft, index);
     }
 
     @Override

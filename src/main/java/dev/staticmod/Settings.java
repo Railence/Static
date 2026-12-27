@@ -74,6 +74,15 @@ final class Settings implements HudEditor.Store {
         numbers.remove(key);
     }
 
+    String text(String key, String fallback) {
+        return properties.getProperty(key, fallback);
+    }
+
+    void setText(String key, String value) {
+        properties.setProperty(key, value);
+        numbers.remove(key);
+    }
+
     @Override
     public void save() {
         try (Writer writer = Files.newBufferedWriter(file)) {
