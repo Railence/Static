@@ -305,10 +305,5 @@ public class Preview {
         resizer.down(140 + 39, 95 + 8);
         resizer.up(140 + 39, 95 + 8);
         check(finished[0], "Done leaves the resize screen");
-
-        Screen ball = new Screen(120, 60, 2);
-        BallArt.draw(ball, 15, 15, 30, false, 65);
-        BallArt.draw(ball, 70, 15, 30, true, 100);
-        save(ball, "out/ball");
     }
 }

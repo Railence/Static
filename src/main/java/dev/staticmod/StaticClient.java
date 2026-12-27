@@ -48,6 +48,7 @@ public class StaticClient implements ClientModInitializer {
             Minecraft client = Minecraft.getInstance();
             if (client.gui.screen() == null) {
                 GameHud.draw(client, graphics);
+                controls.followBall(graphics.guiWidth(), graphics.guiHeight());
                 ball.draw(graphics, graphics.guiWidth(), graphics.guiHeight(), true);
             }
         });

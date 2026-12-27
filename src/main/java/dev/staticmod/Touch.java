@@ -53,6 +53,20 @@ final class Touch {
         return list;
     }
 
+    static boolean idle() {
+        return FINGERS.isEmpty();
+    }
+
+    /** The finger with this serial, or null if it has lifted. */
+    static Finger finger(long serial) {
+        for (Finger finger : FINGERS.values()) {
+            if (finger.serial() == serial) {
+                return finger;
+            }
+        }
+        return null;
+    }
+
     private static void listen(String name) {
         try (Arena arena = Arena.ofConfined()) {
             Linker linker = Linker.nativeLinker();

@@ -1,9 +1,11 @@
 package dev.staticmod;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.staticmod.ui.BallArt;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 /** The draggable ball. Its place is stored as a share (0 to 1) of the screen. */
 class FloatingBall {
@@ -13,7 +15,19 @@ class FloatingBall {
     private static final int[] SIZES = {24, 30, 36, 44};
     /** Extra touch area around the ball, on every side. */
     private static final int TOUCH_PADDING = 10;
-    private static final int DRAG_START = 4;
+    /** A finger that stays this close to where it landed was tapping, not dragging. */
+    private static final int TAP_SLOP = 4;
+    /** One picture per size and GUI scale, made once so drawing creates nothing. */
+    private static final Identifier[][] PICTURES = new Identifier[SIZES.length][4];
+
+    static {
+        for (int i = 0; i < SIZES.length; i++) {
+            for (int scale = 1; scale <= 4; scale++) {
+                PICTURES[i][scale - 1] = Identifier.fromNamespaceAndPath("static",
+                        "textures/gui/ball_" + SIZES[i] * scale + ".png");
+            }
+        }
+    }
 
     private double shareX = 0.0;
     private double shareY = 0.4;
@@ -23,6 +37,8 @@ class FloatingBall {
     private double startY;
     private double offsetX;
     private double offsetY;
+    private double startShareX;
+    private double startShareY;
 
     FloatingBall() {
         shareX = clamp(Settings.INSTANCE.get("ballX", 0.0), 1);
@@ -33,9 +49,13 @@ class FloatingBall {
         return Math.max(0, Math.min(value, max));
     }
 
-    private static int size() {
+    private static int sizeIndex() {
         int index = (int) Settings.INSTANCE.get("ball.size", 1);
-        return SIZES[Math.max(0, Math.min(index, SIZES.length - 1))];
+        return Math.max(0, Math.min(index, SIZES.length - 1));
+    }
+
+    private static int size() {
+        return SIZES[sizeIndex()];
     }
 
     private static boolean is(String key) {
@@ -61,8 +81,21 @@ class FloatingBall {
         if (faded && is("ball.hide")) {
             return;
         }
-        int opacity = (int) Settings.INSTANCE.get(faded ? "ball.opacity" : "ball.menuOpacity", faded ? 65 : 100);
-        BallArt.draw(new McCanvas(graphics), x(width), y(height), size(), held || touched, opacity);
+        int opacity = held || touched ? 100
+                : (int) Settings.INSTANCE.get(faded ? "ball.opacity" : "ball.menuOpacity", faded ? 65 : 100);
+        int scale = Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
+        int index = sizeIndex();
+        int size = SIZES[index];
+        int picture = size * Math.min(scale, 4);
+        int pixels = size * scale;
+        // placed in real screen pixels, so it glides instead of stepping by GUI pixels
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(1f / scale);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, PICTURES[index][Math.min(scale, 4) - 1],
+                (int) Math.round(shareX * (width - size) * scale),
+                (int) Math.round(shareY * (height - size) * scale),
+                0, 0, pixels, pixels, picture, picture, picture, picture, (opacity * 255 / 100) << 24 | 0xFFFFFF);
+        graphics.pose().popMatrix();
     }
 
     private boolean touched;
@@ -83,6 +116,8 @@ class FloatingBall {
         moved = false;
         startX = px;
         startY = py;
+        startShareX = shareX;
+        startShareY = shareY;
         offsetX = px - x(width);
         offsetY = py - y(height);
     }
@@ -95,6 +130,7 @@ class FloatingBall {
     boolean letGo() {
         touched = false;
         if (!moved) {
+            putBack();
             return true;
         }
         save();
@@ -105,14 +141,21 @@ class FloatingBall {
         touched = false;
     }
 
+    /** The ball follows from the very first movement. */
     private void move(double px, double py, int width, int height) {
-        if (Math.abs(px - startX) > DRAG_START || Math.abs(py - startY) > DRAG_START) {
+        if (Math.abs(px - startX) > TAP_SLOP || Math.abs(py - startY) > TAP_SLOP) {
             moved = true;
         }
-        if (moved && !is("ball.lock")) {
+        if (!is("ball.lock")) {
             shareX = clamp((px - offsetX) / Math.max(1, width - size()), 1);
             shareY = clamp((py - offsetY) / Math.max(1, height - size()), 1);
         }
+    }
+
+    /** A tap must not nudge the ball. */
+    private void putBack() {
+        shareX = startShareX;
+        shareY = startShareY;
     }
 
     boolean press(MouseButtonEvent event, int width, int height) {
@@ -130,6 +173,8 @@ class FloatingBall {
         moved = false;
         startX = event.x();
         startY = event.y();
+        startShareX = shareX;
+        startShareY = shareY;
         offsetX = insideX;
         offsetY = insideY;
         return true;
@@ -149,6 +194,7 @@ class FloatingBall {
         }
         held = false;
         if (!moved) {
+            putBack();
             return Release.TAP;
         }
         save();

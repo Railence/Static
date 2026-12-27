@@ -57,6 +57,9 @@ public final class PlayTouch {
         }
         LookSpeed.measure(client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight(),
                 client.options.guiScale().get());
+        if (known.isEmpty() && Touch.idle()) {
+            return; // nothing is touching, so there is nothing to work out
+        }
         List<Touch.Finger> fingers = Touch.fingers();
         if (!fingers.isEmpty()) {
             lastTouch = System.currentTimeMillis();
@@ -124,6 +127,20 @@ public final class PlayTouch {
         }
         known.clear();
         known.addAll(present);
+    }
+
+    /**
+     * Called just before the ball is drawn: the finger may have moved since the start of the
+     * frame, and this puts the ball at its newest place.
+     */
+    void followBall(int width, int height) {
+        if (ballFinger == -1) {
+            return;
+        }
+        Touch.Finger finger = Touch.finger(ballFinger);
+        if (finger != null) {
+            ball.dragTo(finger.x() * width, finger.y() * height, width, height);
+        }
     }
 
     private static boolean onHotbar(double px, double py, int width, int height) {
