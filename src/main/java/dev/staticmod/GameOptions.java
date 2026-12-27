@@ -99,7 +99,7 @@ final class GameOptions {
             case "preset" -> -1;
             case "ball.size", "hud.background" -> 1;
             case "ball.opacity" -> 65;
-            case "ball.menuOpacity" -> 100;
+            case "ball.menuOpacity", "menu.scale" -> 100;
             default -> 0;
         };
     }
