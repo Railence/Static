@@ -54,13 +54,13 @@ public record Row(Kind kind, String id, String name, String help,
 
     int height() {
         return switch (kind) {
-            case SECTION -> 16;
-            case SLIDER -> 40;
-            case CHOICE -> 43;
-            case KEY -> 22;
+            case SECTION -> 20;
+            case SLIDER -> 43;
+            case CHOICE -> 45;
+            case KEY -> 25;
             case COLORS -> ColorPicker.HEIGHT;
-            case HERO -> 72;
-            default -> 27;
+            case HERO -> 76;
+            default -> 30;
         };
     }
 }

@@ -51,8 +51,11 @@ public record Page(String name, String about, String[] icon, List<Row> rows) {
             section("Volume"),
             slider("vol.MASTER", "Master Volume", "All sounds", 0, 100, 5, "%"),
             slider("vol.MUSIC", "Music", "Background music", 0, 100, 5, "%"),
-            slider("vol.WEATHER", "Weather", "Rain and thunder", 0, 100, 5, "%"))),
-        new Page("Menu", "Colors and size", new String[] {
+            slider("vol.WEATHER", "Weather", "Rain and thunder", 0, 100, 5, "%"),
+            section("Menu Sounds"),
+            toggle("ui.sounds", "Static Sounds", "Clicks and chimes from this menu"),
+            slider("ui.volume", "Static Sound Volume", "How loud they are", 0, 100, 5, "%"))),
+        new Page("Menu", "Colors, size and motion", new String[] {
             "..#......", "########.", "..#......", "......#..", ".########",
             "......#..", "...#.....", "########.", "...#....."}, List.of(
             section("Colors"),
@@ -60,6 +63,8 @@ public record Page(String name, String about, String[] icon, List<Row> rows) {
             button("reset_colors", "Reset Colors", "Restore default colors", "Reset"),
             section("Size"),
             slider("menu.scale", "Menu Size", "Scale of this menu", 25, 100, 5, "%"),
+            section("Motion"),
+            toggle("ui.motion", "Animations", "Turn off for a still menu"),
             section("About"),
             info("version", "Version", "Static for Mobile Java"))),
         new Page("Ball", "Floating button settings", new String[] {

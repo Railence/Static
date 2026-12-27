@@ -9,9 +9,13 @@ import net.minecraft.network.chat.Component;
 
 /** The small menu beside the ball. A tap anywhere else closes it. */
 class BallMenuScreen extends Screen {
+    private static final int SLIDE_MS = 200;
     private final Screen parent;
     /** Where this press started; -2 until one does, so the lifting of the opening hold is ignored. */
     private int pressed = -2;
+    private long opened;
+    /** Looked up once, not every frame. */
+    private String key = "";
 
     BallMenuScreen(Screen parent) {
         super(Component.literal("Static ball menu"));
@@ -34,7 +38,15 @@ class BallMenuScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
         StaticClient.ball.draw(g, width, height, false);
-        place().draw(new McCanvas(g), KeyActions.label(minecraft), pressed);
+        long now = System.currentTimeMillis();
+        if (opened == 0) {
+            opened = now;
+            key = KeyActions.label(minecraft);
+            Sounds.play(minecraft, "open");
+        }
+        boolean still = Settings.INSTANCE.get("ui.motion", 1) <= 0;
+        double open = still ? 1 : Math.min(1, (now - opened) / (double) SLIDE_MS);
+        place().draw(new McCanvas(g), key, pressed, open);
     }
 
     @Override
@@ -52,6 +64,7 @@ class BallMenuScreen extends Screen {
         }
         int chosen = place().hit(event.x(), event.y());
         if (chosen == pressed) {
+            Sounds.play(minecraft, chosen >= 0 ? "tap" : "close");
             onClose();
             if (chosen >= 0) {
                 StaticClient.run(minecraft, chosen + 1);

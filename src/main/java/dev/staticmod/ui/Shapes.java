@@ -50,7 +50,7 @@ public final class Shapes {
 
     private static void ring(Canvas c, int x, int y, int w, int h, int radius, int thickness, int color) {
         int s = c.scale();
-        int t = Math.max(1, Math.min(thickness, Atlas.KINDS - 1));
+        int t = Math.max(1, Math.min(thickness, Atlas.RINGS - 1));
         int left = x * s;
         int up = y * s;
         int width = w * s;
@@ -83,9 +83,100 @@ public final class Shapes {
         round(c, x, y, size, size, (size + 1) / 2, top, bottom);
     }
 
-    public static void shadow(Canvas c, int x, int y, int w, int h, int radius) {
-        for (int i = 4; i >= 1; i--) {
-            ring(c, x - i, y - i + 2, w + 2 * i, h + 2 * i, radius + i, 2, ((22 - i * 4) << 24) | 0x0B2A5C);
+    /** Which corners are cut off. */
+    public static final int TL = 1;
+    public static final int TR = 2;
+    public static final int BL = 4;
+    public static final int BR = 8;
+    /** The two corners that make a shape lean like the logo. */
+    public static final int LEAN = TL | BR;
+
+    /** A box with 45 degree cut corners, fading from the top colour to the bottom colour. */
+    public static void cut(Canvas c, int x, int y, int w, int h, int size, int corners, int top, int bottom) {
+        int s = c.scale();
+        int left = x * s;
+        int up = y * s;
+        int width = w * s;
+        int height = h * s;
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        int[] r = corners(s, width, height, size, corners);
+        int tl = r[0], tr = r[1], bl = r[2], br = r[3];
+        int l = Math.max(tl, bl);
+        int rr = Math.max(tr, br);
+        Fade fade = new Fade(c, up, height, top, bottom);
+        fade.box(left + l, up, left + width - rr, up + height);
+        fade.box(left + tl, up, left + l, up + tl);
+        fade.box(left, up + tl, left + l, up + height - bl);
+        fade.box(left + bl, up + height - bl, left + l, up + height);
+        fade.box(left + width - rr, up, left + width - tr, up + tr);
+        fade.box(left + width - rr, up + tr, left + width, up + height - br);
+        fade.box(left + width - rr, up + height - br, left + width - br, up + height);
+        fade.corner(left, up, tl, 0);
+        fade.corner(left + width - tr, up, tr, 1);
+        fade.corner(left, up + height - bl, bl, 2);
+        fade.corner(left + width - br, up + height - br, br, 3);
+    }
+
+    public static void cut(Canvas c, int x, int y, int w, int h, int size, int corners, int color) {
+        cut(c, x, y, w, h, size, corners, color, color);
+    }
+
+    /** The thin line around a cut box. */
+    public static void cutEdge(Canvas c, int x, int y, int w, int h, int size, int corners, int color) {
+        int s = c.scale();
+        int left = x * s;
+        int up = y * s;
+        int width = w * s;
+        int height = h * s;
+        int[] r = corners(s, width, height, size, corners);
+        int t = s > 1 ? 2 : 1;
+        box(c, left + r[0], up, left + width - r[1], up + t, color, color);
+        box(c, left + r[2], up + height - t, left + width - r[3], up + height, color, color);
+        box(c, left, up + r[0], left + t, up + height - r[2], color, color);
+        box(c, left + width - t, up + r[1], left + width, up + height - r[3], color, color);
+        int[][] at = {{left, up}, {left + width - r[1], up}, {left, up + height - r[2]},
+            {left + width - r[3], up + height - r[3]}};
+        for (int i = 0; i < 4; i++) {
+            if (r[i] > 0) {
+                c.corner(at[i][0], at[i][1], r[i], Atlas.CUT_EDGE, i, color);
+            }
+        }
+    }
+
+    /** Cut sizes in screen pixels for top left, top right, bottom left, bottom right. */
+    private static int[] corners(int s, int width, int height, int size, int corners) {
+        int cut = Math.min(size * s, Atlas.MAX_RADIUS);
+        int[] r = new int[4];
+        for (int i = 0; i < 4; i++) {
+            r[i] = (corners & (1 << i)) != 0 ? Math.min(cut, Math.min(width, height)) : 0;
+        }
+        for (int[] pair : new int[][] {{0, 2, height}, {1, 3, height}, {0, 1, width}, {2, 3, width}}) {
+            if (r[pair[0]] + r[pair[1]] > pair[2]) {
+                r[pair[0]] = Math.min(r[pair[0]], pair[2] / 2);
+                r[pair[1]] = Math.min(r[pair[1]], pair[2] / 2);
+            }
+        }
+        return r;
+    }
+
+    /** One top to bottom fade shared by all the pieces of a shape. */
+    private record Fade(Canvas c, int up, int height, int top, int bottom) {
+        int at(int y) {
+            return top == bottom ? top : mix(top, bottom, (y - up) / (double) height);
+        }
+
+        void box(int x1, int y1, int x2, int y2) {
+            if (x2 > x1 && y2 > y1) {
+                Shapes.box(c, x1, y1, x2, y2, at(y1), at(y2));
+            }
+        }
+
+        void corner(int x, int y, int size, int which) {
+            if (size > 0) {
+                c.corner(x, y, size, Atlas.CUT, which, at(y + size / 2));
+            }
         }
     }
 

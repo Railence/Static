@@ -33,8 +33,20 @@ class StaticScreen extends Screen implements Menu.Host {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
-        long now = System.currentTimeMillis();
-        menu.draw(new McCanvas(g, menu.opening(now)), width, height, now);
+        menu.draw(new McCanvas(g), width, height, System.currentTimeMillis());
+    }
+
+    /** Leaves once the closing animation is over. */
+    @Override
+    public void tick() {
+        if (menu.closeDue(System.currentTimeMillis())) {
+            minecraft.gui.setScreen(parent);
+        }
+    }
+
+    @Override
+    public void sound(String name) {
+        Sounds.play(minecraft, name);
     }
 
     @Override
@@ -160,8 +172,9 @@ class StaticScreen extends Screen implements Menu.Host {
         return super.keyPressed(event);
     }
 
+    /** Esc, the keybind and the X button all fade the menu out first. */
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(parent);
+        menu.requestClose();
     }
 }

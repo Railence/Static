@@ -28,6 +28,17 @@ public interface Canvas {
 
     int textWidth(String text);
 
+    /** Bigger heading text; y is the top of the capital letters. */
+    void title(String text, int x, int y, int argb);
+
+    int titleWidth(String text);
+
+    /** Fades everything drawn from now on; 1 is solid. */
+    void alpha(double factor);
+
+    /** A thin leaning bar like the streaks in the logo, centred on (x, y). */
+    void streak(double x, double y, double length, double thickness, int argb);
+
     void clip(int x1, int y1, int x2, int y2);
 
     void unclip();

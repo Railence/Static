@@ -29,7 +29,21 @@ final class Settings implements HudEditor.Store {
                 System.err.println("[Static] Could not read settings: " + e.getMessage());
             }
         }
+        newLook();
         applyColors();
+    }
+
+    /** 1.4.0 turned the menu dark. Colours that were only the old defaults follow along. */
+    private void newLook() {
+        if (get("theme.version", 0) >= 2) {
+            return;
+        }
+        if (get("color.primary", 0xE4F0FF) == 0xE4F0FF && get("color.secondary", 0x2F7DF0) == 0x2F7DF0) {
+            properties.remove("color.primary");
+            properties.remove("color.secondary");
+            numbers.clear();
+        }
+        set("theme.version", 2);
     }
 
     int color(int slot) {

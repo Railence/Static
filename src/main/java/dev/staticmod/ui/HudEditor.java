@@ -28,26 +28,26 @@ public final class HudEditor {
     public void draw(Canvas c, int width, int height) {
         screenW = width;
         screenH = height;
-        Shapes.rect(c, 0, 0, width, height, 0x40102B55);
+        Shapes.rect(c, 0, 0, width, height, 0x80000308);
 
         int style = (int) store.get("hud.style", 0);
         for (int i = 0; i < Hud.KEYS.length; i++) {
             boxes[i] = Hud.box(c, store, i, Hud.SAMPLES[i], width, height);
             int[] b = boxes[i];
             Hud.item(c, style, i, Hud.SAMPLES[i], b);
-            Shapes.outline(c, b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2, 7, held == i ? Theme.ACCENT : Theme.EDGE);
+            Shapes.cutEdge(c, b[0] - 2, b[1] - 2, b[2] + 4, b[3] + 4, 6, Shapes.LEAN, held == i ? Theme.ACCENT : Theme.EDGE);
         }
 
         int w = 210;
         int x = (width - w) / 2;
         int y = height / 2 - 33;
-        Shapes.shadow(c, x, y, w, 66, 12);
-        Shapes.round(c, x, y, w, 66, 12, Theme.PANEL_TOP, Theme.PANEL_BOTTOM);
-        Shapes.centered(c, "Edit HUD layout", width / 2, y + 8, Theme.TEXT);
-        Shapes.centered(c, "Drag the boxes where you want.", width / 2, y + 21, Theme.MUTED);
-        Shapes.round(c, width / 2 - 72, y + 39, 66, 18, 9, Theme.CARD);
-        Shapes.centered(c, "Reset", width / 2 - 39, y + 44, Theme.ACCENT);
-        Shapes.round(c, width / 2 + 6, y + 39, 66, 18, 9, Theme.ACCENT_LIGHT, Theme.ACCENT);
+        Shapes.cut(c, x, y, w, 66, 10, Shapes.TR | Shapes.BL, Theme.PANEL_TOP, Theme.PANEL_BOTTOM);
+        Shapes.cutEdge(c, x, y, w, 66, 10, Shapes.TR | Shapes.BL, Theme.EDGE);
+        c.title("Edit HUD Layout", width / 2 - c.titleWidth("Edit HUD Layout") / 2, y + 8, Theme.TEXT);
+        Shapes.centered(c, "Drag the boxes where you want.", width / 2, y + 23, Theme.MUTED);
+        Shapes.cut(c, width / 2 - 72, y + 39, 66, 18, 7, Shapes.LEAN, Theme.TRACK);
+        Shapes.centered(c, "Reset", width / 2 - 39, y + 44, Theme.TEXT);
+        Shapes.cut(c, width / 2 + 6, y + 39, 66, 18, 7, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_DEEP);
         Shapes.centered(c, "Done", width / 2 + 39, y + 44, Theme.ON_ACCENT);
     }
 
@@ -76,10 +76,13 @@ public final class HudEditor {
         store.set("hud." + Hud.KEYS[held] + ".y", Math.max(0, Math.min(1, shareY)));
     }
 
-    public void up(double x, double y) {
+    /** Returns the button that was pressed (0 Reset, 1 Done), or -1. */
+    public int up(double x, double y) {
+        int pressed = -1;
         if (held >= 0) {
             store.save();
         } else if (button >= 0 && button == buttonAt(x, y)) {
+            pressed = button;
             if (button == 0) {
                 for (int i = 0; i < Hud.KEYS.length; i++) {
                     store.set("hud." + Hud.KEYS[i] + ".x", Hud.START[i][0]);
@@ -92,6 +95,7 @@ public final class HudEditor {
         }
         held = -1;
         button = -1;
+        return pressed;
     }
 
     private int buttonAt(double x, double y) {

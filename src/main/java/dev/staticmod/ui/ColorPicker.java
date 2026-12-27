@@ -5,8 +5,8 @@ final class ColorPicker {
     static final int HEIGHT = 106;
     private static final int WHEEL = 72;
     private static final int[] PRESETS = {
-        0xFFFFFF, 0x000000, 0xE4F0FF, 0x10182B,
-        0x2F7DF0, 0x17C3D6, 0x22A865, 0x8B5CF6,
+        0xFFFFFF, 0x000000, 0xE4F0FF, Theme.DEFAULT_PRIMARY,
+        Theme.DEFAULT_SECONDARY, 0x17C3D6, 0x22A865, 0x8B5CF6,
         0xF05AA6, 0xE5484D, 0xF59E0B, 0x6B7280};
 
     /** 0 while choosing the primary colour, 1 for the secondary one. */
@@ -14,8 +14,8 @@ final class ColorPicker {
 
     void draw(Canvas c, Menu.Host host, int x, int y, int w) {
         int half = w / 2;
-        Shapes.round(c, x, y + 4, w, 16, 8, Theme.TRACK);
-        Shapes.round(c, x + slot * half, y + 4, half, 16, 8, Theme.ACCENT);
+        Shapes.cut(c, x, y + 4, w, 16, 7, Shapes.LEAN, Theme.TRACK);
+        Shapes.cut(c, x + slot * half, y + 4, half, 16, 7, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_DEEP);
         Shapes.centered(c, "Primary", x + half / 2, y + 8, slot == 0 ? Theme.ON_ACCENT : Theme.MUTED);
         Shapes.centered(c, "Secondary", x + half + half / 2, y + 8, slot == 1 ? Theme.ON_ACCENT : Theme.MUTED);
 
@@ -24,10 +24,10 @@ final class ColorPicker {
             int sx = x + i % 4 * 19;
             int sy = y + 28 + i / 4 * 24;
             if (PRESETS[i] == color) {
-                Shapes.round(c, sx - 2, sy - 2, 20, 20, 7, Theme.ACCENT);
+                Shapes.cut(c, sx - 2, sy - 2, 20, 20, 7, Shapes.LEAN, Theme.TEXT);
             }
-            Shapes.round(c, sx, sy, 16, 16, 5, 0xFF000000 | PRESETS[i]);
-            Shapes.outline(c, sx, sy, 16, 16, 5, 0x66808890);
+            Shapes.cut(c, sx, sy, 16, 16, 5, Shapes.LEAN, 0xFF000000 | PRESETS[i]);
+            Shapes.cutEdge(c, sx, sy, 16, 16, 5, Shapes.LEAN, 0x66808890);
         }
 
         float[] hsv = hsv(color);

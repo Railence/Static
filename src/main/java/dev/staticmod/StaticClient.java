@@ -14,14 +14,18 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 
 public class StaticClient implements ClientModInitializer {
     static KeyMapping openKey;
     public static PlayTouch controls;
     static FloatingBall ball;
-    private static volatile String notice = "";
-    private static volatile long noticeUntil;
+    private static final long NOTICE_MS = 2000;
+    private static String notice = "";
+    private static long noticeFrom;
+    private static long noticeUntil;
     /** Above 0 while waiting for a frame without the ball, to take a clean screenshot. */
     private static int shotIn;
     private static Screen lastScreen;
@@ -47,8 +51,9 @@ public class StaticClient implements ClientModInitializer {
             }
             KeyActions.tick();
             if (shotIn > 0 && --shotIn == 0) {
+                // the answer arrives from the thread that saved the file
                 Screenshot.grab(client.gameDirectory, client.gameRenderer.mainRenderTarget(),
-                        message -> say(message.getString()));
+                        message -> client.execute(() -> saved(client, message)));
             }
             if (ball.holdDue()) {
                 holdAction(client, client.gui.screen());
@@ -125,18 +130,30 @@ public class StaticClient implements ClientModInitializer {
             String problem = KeyActions.press(client);
             if (problem != null) {
                 say(problem);
+                Sounds.play(client, "error");
             }
         }
     }
 
+    private static void saved(Minecraft client, Component message) {
+        say(message.getString());
+        boolean failed = message.getContents() instanceof TranslatableContents contents
+                && contents.getKey().equals("screenshot.failure");
+        Sounds.play(client, failed ? "error" : "notify");
+    }
+
     private static void say(String text) {
         notice = text;
-        noticeUntil = System.currentTimeMillis() + 2000;
+        noticeFrom = System.currentTimeMillis();
+        noticeUntil = noticeFrom + NOTICE_MS;
     }
 
     private static void drawNotice(GuiGraphicsExtractor graphics, int width) {
-        if (System.currentTimeMillis() < noticeUntil) {
-            BallMenu.notice(new McCanvas(graphics), notice, width);
+        long now = System.currentTimeMillis();
+        if (now < noticeUntil) {
+            boolean still = Settings.INSTANCE.get("ui.motion", 1) <= 0;
+            BallMenu.notice(new McCanvas(graphics), notice, width,
+                    still ? 1000 : now - noticeFrom, still ? 1000 : noticeUntil - now);
         }
     }
 

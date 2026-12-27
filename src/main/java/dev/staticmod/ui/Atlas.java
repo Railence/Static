@@ -8,9 +8,13 @@ package dev.staticmod.ui;
 public final class Atlas {
     public static final int MAX_RADIUS = 48;
     public static final int WIDTH = 1024;
-    public static final int HEIGHT = 640;
-    /** Thickness 0 is a filled circle, 1 and 2 are rings that many pixels wide. */
-    public static final int KINDS = 3;
+    public static final int HEIGHT = 1152;
+    /** Kind 0 is a filled circle, 1 and 2 are rings that many pixels wide. */
+    public static final int RINGS = 3;
+    /** A filled cut corner (45 degrees), and the two pixel wide line along one. */
+    public static final int CUT = 3;
+    public static final int CUT_EDGE = 4;
+    public static final int KINDS = 5;
 
     private static final int[][][] PLACES = new int[KINDS][MAX_RADIUS + 1][];
 
@@ -49,8 +53,18 @@ public final class Atlas {
         int inside = 0;
         for (int i = 0; i < 4; i++) {
             for (int j = 0; j < 4; j++) {
-                double distance = Math.hypot(px + (i + 0.5) / 4 - radius, py + (j + 0.5) / 4 - radius);
-                if (distance <= radius && (thickness == 0 || distance > radius - thickness)) {
+                double dx = px + (i + 0.5) / 4 - radius;
+                double dy = py + (j + 0.5) / 4 - radius;
+                boolean paint;
+                if (thickness >= CUT) {
+                    // a diamond: each quarter of it is one cut corner
+                    double distance = Math.abs(dx) + Math.abs(dy);
+                    paint = distance <= radius && (thickness == CUT || distance > radius - 2.83);
+                } else {
+                    double distance = Math.hypot(dx, dy);
+                    paint = distance <= radius && (thickness == 0 || distance > radius - thickness);
+                }
+                if (paint) {
                     inside++;
                 }
             }

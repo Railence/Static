@@ -101,6 +101,8 @@ final class GameOptions {
             case "ball.opacity" -> 65;
             case "ball.holdTime" -> 10;
             case "ball.menuOpacity", "menu.scale" -> 100;
+            case "ui.sounds", "ui.motion" -> 1;
+            case "ui.volume" -> 60;
             default -> 0;
         };
     }

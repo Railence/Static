@@ -90,7 +90,7 @@ Note: on servers, the server limits render and simulation distance.
 - Later idea: a Horizon PE (Rust) version.
 - User: beginner; simple English, one question at a time.
 
-## 9. Version 1.4.0: the big UI update (27 Dec, in progress)
+## 9. Version 1.4.0: the big UI update (27 Dec, done, waiting for phone test)
 Source: the user pasted a design brief (dark blue/white/black, premium, smooth, UI sounds, light on FPS).
 Design: shapes from the logo (cut corners, 45 degree slants, streaks), Chakra Petch font (TTF, OFL),
 own synthesized sounds with on/off + volume, short time-based animations with an off switch,

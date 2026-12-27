@@ -49,7 +49,10 @@ class HudEditScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-            editor.up(event.x(), event.y());
+            int button = editor.up(event.x(), event.y());
+            if (button >= 0) {
+                Sounds.play(minecraft, button == 0 ? "confirm" : "tap");
+            }
             return true;
         }
         return super.mouseReleased(event);

@@ -17,6 +17,7 @@ public class Preview {
     }
 
     static BufferedImage atlas;
+    static Font medium, bold;
 
     static final class Screen implements Canvas {
         final BufferedImage image;
@@ -45,17 +46,43 @@ public class Preview {
 
         public int scale() { return s; }
 
+        private double alpha = 1;
+
+        public void alpha(double factor) { alpha = Math.max(0, Math.min(1, factor)); }
+
+        private int fade(int argb) {
+            return ((int) ((argb >>> 24) * alpha) << 24) | (argb & 0xFFFFFF);
+        }
+
+        public void streak(double x, double y, double length, double thickness, int argb) {
+            calls++;
+            java.awt.geom.AffineTransform kept = g.getTransform();
+            g.translate(x * s, y * s);
+            g.rotate(Math.toRadians(-38));
+            int l = (int) Math.round(length * s / 2);
+            int t = Math.max(1, (int) Math.round(thickness * s / 2));
+            g.setColor(new Color(fade(argb), true));
+            g.fillRect(-l, -t, 2 * l, 2 * t);
+            g.setTransform(kept);
+        }
+
         public void gradient(int x1, int y1, int x2, int y2, int top, int bottom) {
             calls++;
+            top = fade(top);
+            bottom = fade(bottom);
             g.setPaint(new GradientPaint(0, y1, new Color(top, true), 0, y2, new Color(bottom, true)));
             g.fillRect(x1, y1, x2 - x1, y2 - y1);
         }
 
-        public void image(String name, int x, int y, int size, int alpha) {
+        public void image(String name, int x, int y, int size, int alpha255) {
             try {
                 BufferedImage picture = ImageIO.read(new File(
                         "../src/main/resources/assets/static/textures/gui/" + name + "_" + size * s + ".png"));
+                Composite kept = g.getComposite();
+                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
+                        (float) (alpha * alpha255 / 255.0)));
                 g.drawImage(picture, x * s, y * s, null);
+                g.setComposite(kept);
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException(e);
             }
@@ -64,6 +91,7 @@ public class Preview {
         /** Reads the same picture the game uses. */
         public void corner(int x, int y, int radius, int thickness, int which, int argb) {
             calls++;
+            argb = fade(argb);
             int[] at = Atlas.at(radius, thickness);
             for (int i = 0; i < radius; i++) {
                 for (int j = 0; j < radius; j++) {
@@ -82,41 +110,52 @@ public class Preview {
         public void pixels(int x1, int y1, int x2, int y2, int argb) {
             calls++;
             if (x2 <= x1 || y2 <= y1) return;
-            g.setColor(new Color(argb, true));
+            g.setColor(new Color(fade(argb), true));
             g.fillRect(x1, y1, x2 - x1, y2 - y1);
-        }
-
-        static int advance(char c) {
-            return "i!.,:;|".indexOf(c) >= 0 ? 2 : "l'".indexOf(c) >= 0 ? 3 : "It []".indexOf(c) >= 0 ? 4
-                    : "fk<>".indexOf(c) >= 0 ? 5 : 6;
         }
 
         public void item(Object stack, int x, int y) {
         }
 
-        public int textWidth(String text) {
-            return text.chars().map(c -> advance((char) c)).sum();
+        /** The same font files the game loads, at the same size in screen pixels. */
+        private Font font(boolean heading) {
+            return (heading ? bold : medium).deriveFont((heading ? 14f : 10f) * s);
         }
 
-        public void text(String text, int x, int y, int argb) {
+        private int width(String text, boolean heading) {
+            g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
+            return (int) Math.ceil(g.getFontMetrics(font(heading)).stringWidth(text) / (double) s);
+        }
+
+        public int textWidth(String text) { return width(text, false); }
+
+        public int titleWidth(String text) { return width(text, true); }
+
+        private void write(String text, int x, int y, int argb, boolean heading) {
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            g.setColor(new Color(argb, true));
-            for (char c : text.toCharArray()) {
-                Font font = new Font("DejaVu Sans", Font.PLAIN, 1).deriveFont(8.4f * s);
-                int natural = g.getFontMetrics(font).charWidth(c);
-                int room = (advance(c) - 1) * s;
-                if (natural > room && c != ' ') {
-                    font = font.deriveFont(java.awt.geom.AffineTransform.getScaleInstance((double) room / natural, 1));
-                }
-                g.setFont(font);
-                g.drawString(String.valueOf(c), x * s, (y + 7) * s);
-                x += advance(c);
-            }
+            g.setColor(new Color(fade(argb), true));
+            g.setFont(font(heading));
+            g.drawString(text, x * s, (y + 7) * s);
         }
 
-        public void clip(int x1, int y1, int x2, int y2) { g.setClip(x1 * s, y1 * s, (x2 - x1) * s, (y2 - y1) * s); }
+        public void text(String text, int x, int y, int argb) { write(text, x, y, argb, false); }
 
-        public void unclip() { g.setClip(null); }
+        public void title(String text, int x, int y, int argb) { write(text, x, y + 3, argb, true); }
+
+        private final Deque<Shape> clips = new ArrayDeque<>();
+        private Shape noClip;
+
+        public void clip(int x1, int y1, int x2, int y2) {
+            Shape before = g.getClip();
+            clips.push(before == null ? everything() : before);
+            g.clipRect(x1 * s, y1 * s, (x2 - x1) * s, (y2 - y1) * s);
+        }
+
+        private Shape everything() {
+            return new Rectangle(-100000, -100000, 200000, 200000);
+        }
+
+        public void unclip() { g.setClip(clips.pop()); }
 
         private java.awt.geom.AffineTransform before;
 
@@ -148,7 +187,7 @@ public class Preview {
                 case "tap" -> "On";
                 case "camera" -> "100%";
                 case "resolution" -> "50%";
-                case "version" -> "0.7.0";
+                case "version" -> "1.4.0";
                 case "ball.key" -> keys().get(chosenKey);
                 case "key" -> "Right Shift";
                 case "fps" -> "60";
@@ -158,6 +197,8 @@ public class Preview {
             };
         }
         public void press(String id) { log.add("press " + id); }
+        final java.util.List<String> sounds = new ArrayList<>();
+        public void sound(String name) { sounds.add(name); }
         public void tabChanged(int tab) { log.add("tab " + tab); }
         public void close() { log.add("close"); }
         final int[] colors = {Theme.DEFAULT_PRIMARY, Theme.DEFAULT_SECONDARY};
@@ -193,6 +234,9 @@ public class Preview {
     public static void main(String[] args) throws Exception {
         new File("out").mkdirs();
         atlas = ImageIO.read(new File("../src/main/resources/assets/static/textures/gui/shapes.png"));
+        String fonts = "../src/main/resources/assets/static/font/";
+        medium = Font.createFont(Font.TRUETYPE_FONT, new File(fonts + "chakra_medium.ttf"));
+        bold = Font.createFont(Font.TRUETYPE_FONT, new File(fonts + "chakra_bold.ttf"));
         String[] names = {"home", "video", "controls", "hud", "sound", "menu", "ball"};
         // 585x270 is a 2340x1080 phone at 50% resolution; 320x240 is Minecraft's smallest
         for (int[] size : new int[][] {{585, 270}, {320, 240}}) {
@@ -205,65 +249,80 @@ public class Preview {
             }
         }
 
-        // finger checks on the phone size: panel x=77 y=7 w=430 h=256, page starts at x=183 y=39
+        // finger checks on the phone size: panel x=72 y=7 w=440 h=256, page x=178 w=328, rows from y=47
         Host host = new Host();
         Memory pins = new Memory();
         Menu menu = new Menu(host, pins, 1);
         render(menu, 585, 270, 0);
         render(menu, 585, 270, 1000);
-        int top = 7 + 32 + 26 + 16;
-        // rows: preset choice (43 high), then render distance, brightness, field of view (40 each)
-        tap(menu, 183 + 8 + 20, top + 32);
+        check(host.sounds.equals(java.util.List.of("open")), "opening makes one sound: " + host.sounds);
+        // Video: section, preset (67..112), render (112..155), brightness, field of view (198..241)
+        tap(menu, 184 + 20, 102);
         check(host.values.get("preset") == 0, "preset can be tapped");
-        tap(menu, 400, top + 43 + 33);
+        tap(menu, 400, 146);
         check(host.values.get("render") > 12, "tapping a slider sets it: " + host.values.get("render"));
-        tap(menu, 183 + 8 + 3, top + 43 + 6);
-        check(pins.map.get("fav.render") == 1, "star pins a setting");
+        tap(menu, 188, 120);
+        check(pins.map.get("fav.render") == 1 && host.sounds.contains("on"), "star pins a setting");
         int render = host.values.get("render");
-        menu.down(300, top + 43 + 33);
-        menu.move(302, top - 20);
-        menu.up(302, top - 20);
+        menu.down(300, 146);
+        menu.move(302, 80);
+        menu.up(302, 80);
         check(host.values.get("render") == render, "scrolling over a slider does not change it");
-        tap(menu, 100, 39 + 2 + 10);                    // Home tab
+        render(menu, 585, 270, 1100);
+        tap(menu, 100, 61);                             // Home tab
         check(menu.tab() == 0, "Home tab opens");
+        save(render(menu, 585, 270, 1150), "out/585-arriving");
         render(menu, 585, 270, 2000);
         save(render(menu, 585, 270, 2100), "out/585-pinned");
-        // Home: banner 72, section 16, preset 43, layout button 27, section 16, then pins
-        int content = 7 + 32 + 26;
         menu.wheel(-20);
-        render(menu, 585, 270, 2150);
-        int bottom = 7 + 32 + 256 - 38;
-        int pinnedTop = bottom - 4 - 40;
-        tap(menu, 300, pinnedTop + 33);
+        save(render(menu, 585, 270, 2150), "out/585-pinned-bottom");
+        tap(menu, 300, 244);                            // the pinned render distance slider
         check(host.values.get("render") != render, "a pinned slider works on Home");
         render(menu, 585, 270, 2200);
-        tap(menu, 183 + 8 + 3, pinnedTop + 6);
+        tap(menu, 188, 218);
         check(pins.map.get("fav.render") == 0, "star unpins");
         render(menu, 585, 270, 2300);
-        int step = Math.max(21, (256 - 38 - 4) / 7);
-        tap(menu, 100, 39 + 2 + 6 * step + 10);
+        tap(menu, 100, 46 + 6 * 30 + 15);
         check(menu.tab() == 6, "all tabs fit without scrolling: " + menu.tab());
         render(menu, 585, 270, 2400);
-        render(menu, 585, 270, 2500);
-        // Ball tab: section, action (43), hold time (40), keybind (27), section, then size
-        tap(menu, 183 + 8 + 3 * 74 + 20, top + 32);     // Action: Menu
+        render(menu, 585, 270, 2650);
+        // Ball tab: section, action (67..112), hold time, keybind (155..185), section, size (205..250)
+        tap(menu, 184 + 3 * 77 + 20, 102);
         check(host.values.get("ball.hold") == 3, "hold action can be chosen");
-        render(menu, 585, 270, 2550);
-        save(render(menu, 585, 270, 2600), "out/585-ball-hold");
-        tap(menu, 300, top + 43 + 40 + 10);             // Keybind: Change
-        save(render(menu, 585, 270, 2700), "out/585-keys");
-        tap(menu, 300, 7 + 32 + 26 + 16 + 3 * 22 + 8);  // section, Back, Esc, Jump, Sneak
-        check(host.chosenKey == 2, "a key can be picked: " + host.chosenKey);
-        render(menu, 585, 270, 2800);
-        menu.wheel(-20);
-        render(menu, 585, 270, 2850);
-        menu.wheel(20);
-        menu.wheel(-(43 + 40 + 27 + 16) / 24.0);
+        render(menu, 585, 270, 2680);
+        save(render(menu, 585, 270, 2800), "out/585-ball-hold");
+        tap(menu, 300, 170);                            // Keybind: Change
         render(menu, 585, 270, 2900);
-        tap(menu, 183 + 8 + 3 * 74 + 20, top + 32);     // Size: Huge
+        save(render(menu, 585, 270, 3200), "out/585-keys");
+        tap(menu, 300, 154);                            // Back, Esc, Jump, Sneak
+        check(host.chosenKey == 2 && host.sounds.contains("confirm"), "a key can be picked: " + host.chosenKey);
+        render(menu, 585, 270, 3300);
+        render(menu, 585, 270, 3600);
+        tap(menu, 184 + 3 * 77 + 20, 240);              // Size: Huge
         check(host.values.get("ball.size") == 3, "choice can be tapped");
-        tap(menu, 77 + 430 - 18, 7 + 16);
-        check(host.log.contains("close"), "close button works");
+        tap(menu, 493, 28);
+        check(menu.closing() && !menu.closeDue(3650) && menu.closeDue(3800) && host.sounds.contains("close"),
+                "close button fades the menu out");
+        render(menu, 585, 270, 3660);
+        save(render(menu, 585, 270, 3660), "out/585-closing");
+        int ball = host.values.get("ball.size");
+        tap(menu, 184 + 20, 240);
+        check(host.values.get("ball.size") == ball, "a closing menu ignores touches");
+
+        // switches play their own sounds; animations can be turned off
+        Host toggler = new Host();
+        Memory still = new Memory();
+        still.set("ui.motion", 0);
+        Menu controls = new Menu(toggler, still, 2);
+        render(controls, 585, 270, 5000);
+        save(render(controls, 585, 270, 5000), "out/585-still");
+        tap(controls, 300, 47 + 20 + 43 + 20 + 15);     // Toggle Sprint
+        check(toggler.values.get("toggle_sprint") == 1 && toggler.sounds.contains("on"), "switch turns on");
+        render(controls, 585, 270, 5001);
+        tap(controls, 300, 47 + 20 + 43 + 20 + 15);
+        check(toggler.values.get("toggle_sprint") == 0 && toggler.sounds.contains("off"), "switch turns off");
+        controls.requestClose();
+        check(controls.closeDue(5001), "without animations it closes at once");
 
         Map<String, Double> saved = new HashMap<>();
         boolean[] done = {false};
@@ -301,12 +360,12 @@ public class Preview {
         Menu colours = new Menu(painter, new Memory(), 5);
         render(colours, 585, 270, 0);
         render(colours, 585, 270, 1000);
-        tap(colours, 191 + 19 + 8, 65 + 16 + 36);
+        tap(colours, 184 + 19 + 8, 67 + 28 + 8);
         check(painter.colors[0] == 0, "black preset sets the primary colour");
         render(colours, 585, 270, 1000);
         save(render(colours, 585, 270, 1100), "out/585-dark");
-        int wheelX = 183 + 8 + 296 - 72 - 14 + 36;
-        int wheelY = 65 + 16 + 27 + 36;
+        int wheelX = 184 + 310 - 72 - 14 + 36;
+        int wheelY = 67 + 27 + 36;
         colours.down(wheelX, wheelY);
         colours.move(wheelX + 30, wheelY);
         colours.up(wheelX + 30, wheelY);
@@ -325,19 +384,24 @@ public class Preview {
         check(!hold.due(5000, 1000), "a dragged ball never fires");
         BallMenu left = BallMenu.beside(0, 100, 30, 585, 270);
         BallMenu right = BallMenu.beside(555, 240, 30, 585, 270);
-        check(left.x() == 34 && right.x() + BallMenu.W <= 555 && right.y() + BallMenu.H <= 268, "pop-up opens where there is room");
-        check(left.hit(40, left.y() + 10) == 0 && left.hit(40, left.y() + 32) == 1 && left.hit(5, 5) == -1, "pop-up buttons");
-        Screen pop = render(new Menu(new Host(), new Memory(), 1), 585, 270, 0);
-        left.draw(pop, "Jump", -2);
-        BallMenu.notice(pop, "Screenshot: not added yet", 585);
+        check(left.x() == 38 && right.x() + BallMenu.W <= 555 && right.y() + BallMenu.H <= 268, "pop-up opens where there is room");
+        check(left.hit(45, left.y() + 10) == 0 && left.hit(45, left.y() + 38) == 1 && left.hit(5, 5) == -1, "pop-up buttons");
+        Menu behind = new Menu(new Host(), new Memory(), 1);
+        render(behind, 585, 270, 0);
+        Screen pop = render(behind, 585, 270, 1000);
+        left.draw(pop, "Jump", -1, 1);
+        BallMenu.notice(pop, "Screenshot saved", 585, 1000, 1000);
         save(pop, "out/585-popup");
+        Screen half = new Screen(585, 270, 2);
+        right.draw(half, "Jump", 0, 0.45);
+        save(half, "out/585-popup-opening");
 
         Host odd = new Host();
         odd.values.put("fov", 108);
         Menu fov = new Menu(odd, new Memory(), 1);
         render(fov, 585, 270, 0);
         render(fov, 585, 270, 1000);
-        int fovY = 7 + 32 + 26 + 16 + 43 + 33 + 80;
+        int fovY = 232;
         fov.down(420, fovY);
         fov.move(520, fovY);
         fov.up(520, fovY);
@@ -349,10 +413,10 @@ public class Preview {
         Menu video = new Menu(drag, size, 1);
         render(video, 585, 270, 0);
         render(video, 585, 270, 1000);
-        int rowY = 7 + 32 + 26 + 16 + 43 + 33;
-        // card starts x=183 w=312; track starts at 207 and is 264 wide, 30 stops
-        double stop = (264 - 11) / 30.0;
-        double at12 = 207 + 5 + 10 * stop;
+        int rowY = 146;
+        // the row starts at x=184 and is 310 wide; its track starts at 203, is 272 wide and has 30 stops
+        double stop = (272 - 11) / 30.0;
+        double at12 = 203 + 5 + 10 * stop;
         video.down(at12, rowY);
         video.move(at12 + 0.6 * stop + 3, rowY);        // 3 units of drag start, then past the lock
         render(video, 585, 270, 1100);
@@ -370,13 +434,13 @@ public class Preview {
         video.up(at12 + 4 * stop, rowY);
         check(drag.values.get("render") == 15, "lift-off slip is undone: " + drag.values.get("render"));
         render(video, 585, 270, 2100);
-        tap(video, 183 + 14, rowY);
+        tap(video, 191, rowY);
         check(drag.values.get("render") == 14, "left arrow steps down");
         render(video, 585, 270, 2200);
-        tap(video, 183 + 312 - 14, rowY);
+        tap(video, 487, rowY);
         check(drag.values.get("render") == 15, "right arrow steps up");
         render(video, 585, 270, 2300);
-        tap(video, 183 + 312 - 14, rowY + 80);
+        tap(video, 487, rowY + 86);
         check(drag.values.get("fov") == 71, "FOV arrow steps by one: " + drag.values.get("fov"));
         save(render(video, 585, 270, 2400), "out/585-video");
         save(render(new Menu(new Host(), size, 2), 585, 270, 0), "out/585-controls0");
@@ -386,7 +450,7 @@ public class Preview {
         Menu shrunk = new Menu(small, size, 1);
         render(shrunk, 585, 270, 0);
         save(render(shrunk, 585, 270, 1000), "out/585-half");
-        tap(shrunk, 292.5 + (183 + 312 - 14 - 292.5) * 0.5, 135 + (rowY - 135) * 0.5);
+        tap(shrunk, 292.5 + (487 - 292.5) * 0.5, 135 + (rowY - 135) * 0.5);
         check(small.values.get("render") == 13, "taps land right on a smaller menu: " + small.values.get("render"));
         tap(shrunk, 292, 18);
         check(small.values.get("menu.scale") == 100, "Full Size button restores a tiny menu");

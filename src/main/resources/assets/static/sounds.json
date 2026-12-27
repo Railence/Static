@@ -1,0 +1,47 @@
+{
+  "ui.tap": {
+    "sounds": [
+      "static:tap"
+    ]
+  },
+  "ui.on": {
+    "sounds": [
+      "static:on"
+    ]
+  },
+  "ui.off": {
+    "sounds": [
+      "static:off"
+    ]
+  },
+  "ui.open": {
+    "sounds": [
+      "static:open"
+    ]
+  },
+  "ui.close": {
+    "sounds": [
+      "static:close"
+    ]
+  },
+  "ui.step": {
+    "sounds": [
+      "static:step"
+    ]
+  },
+  "ui.confirm": {
+    "sounds": [
+      "static:confirm"
+    ]
+  },
+  "ui.error": {
+    "sounds": [
+      "static:error"
+    ]
+  },
+  "ui.notify": {
+    "sounds": [
+      "static:notify"
+    ]
+  }
+}

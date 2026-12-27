@@ -2,6 +2,7 @@ package dev.staticmod;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.staticmod.ui.Hold;
+import dev.staticmod.ui.Theme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -21,7 +22,17 @@ class FloatingBall {
     /** One picture per size and GUI scale, made once so drawing creates nothing. */
     private static final Identifier[][] PICTURES = new Identifier[SIZES.length][4];
 
+    /** The dots of the ring that fills while the ball is held, clockwise from the top. */
+    private static final int DOTS = 20;
+    private static final double[] DOT_X = new double[DOTS];
+    private static final double[] DOT_Y = new double[DOTS];
+
     static {
+        for (int i = 0; i < DOTS; i++) {
+            double angle = Math.PI * 2 * i / DOTS - Math.PI / 2;
+            DOT_X[i] = Math.cos(angle);
+            DOT_Y[i] = Math.sin(angle);
+        }
         for (int i = 0; i < SIZES.length; i++) {
             for (int scale = 1; scale <= 4; scale++) {
                 PICTURES[i][scale - 1] = Identifier.fromNamespaceAndPath("static",
@@ -99,12 +110,41 @@ class FloatingBall {
         graphics.pose().popMatrix();
         double progress = holdProgress();
         if (progress > 0) {
-            int left = x(width);
-            int below = y(height) + size + 2;
-            int top = below + 3 <= height ? below : y(height) - 5;
-            graphics.fill(left, top, left + size, top + 3, 0x90000000);
-            graphics.fill(left, top, left + (int) Math.round(size * progress), top + 3, 0xFFFFFFFF);
+            ring(graphics, width, height, scale, progress);
         }
+    }
+
+    /** Beside a screen edge only the dots that fit are used, so the ring still fills fully. */
+    private void ring(GuiGraphicsExtractor graphics, int width, int height, int scale, double progress) {
+        int size = size();
+        double middleX = (shareX * (width - size) + size / 2.0) * scale;
+        double middleY = (shareY * (height - size) + size / 2.0) * scale;
+        double radius = (size / 2.0 + 5) * scale;
+        int dot = Math.max(1, (3 * scale) / 2);
+        int fits = 0;
+        for (int i = 0; i < DOTS; i++) {
+            if (onScreen(middleX + DOT_X[i] * radius, middleY + DOT_Y[i] * radius, dot, width * scale, height * scale)) {
+                fits++;
+            }
+        }
+        int lit = (int) Math.ceil(progress * fits);
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(1f / scale);
+        for (int i = 0; i < DOTS; i++) {
+            double x = middleX + DOT_X[i] * radius;
+            double y = middleY + DOT_Y[i] * radius;
+            if (!onScreen(x, y, dot, width * scale, height * scale)) {
+                continue;
+            }
+            int left = (int) Math.round(x - dot / 2.0);
+            int top = (int) Math.round(y - dot / 2.0);
+            graphics.fill(left, top, left + dot, top + dot, lit-- > 0 ? Theme.ACCENT : 0x80000000);
+        }
+        graphics.pose().popMatrix();
+    }
+
+    private static boolean onScreen(double x, double y, int dot, int width, int height) {
+        return x >= dot / 2.0 && y >= dot / 2.0 && x <= width - dot / 2.0 && y <= height - dot / 2.0;
     }
 
     private boolean touched;
@@ -186,7 +226,7 @@ class FloatingBall {
         return true;
     }
 
-    /** How full the bar under the ball is, 0 to 1. */
+    /** How full the ring around the ball is, 0 to 1. */
     double holdProgress() {
         return (held || touched) && is("ball.hold")
                 ? hold.progress(System.currentTimeMillis(), holdMillis()) : 0;
