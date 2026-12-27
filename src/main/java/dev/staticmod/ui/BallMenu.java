@@ -2,7 +2,7 @@ package dev.staticmod.ui;
 
 /** The small menu that opens beside the ball, and the short messages under the top edge. */
 public record BallMenu(int x, int y) {
-    public static final int W = 112;
+    public static final int W = 136;
     private static final int ROW = 22;
     public static final int H = 2 * ROW + 8;
 

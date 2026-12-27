@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.resources.Identifier;
@@ -19,8 +20,10 @@ public class StaticClient implements ClientModInitializer {
     static KeyMapping openKey;
     public static PlayTouch controls;
     static FloatingBall ball;
-    private static String notice = "";
-    private static long noticeUntil;
+    private static volatile String notice = "";
+    private static volatile long noticeUntil;
+    /** Above 0 while waiting for a frame without the ball, to take a clean screenshot. */
+    private static int shotIn;
     private static Screen lastScreen;
 
     @Override
@@ -42,6 +45,11 @@ public class StaticClient implements ClientModInitializer {
                 lastScreen = client.gui.screen();
                 ball.cancelPress();
             }
+            KeyActions.tick();
+            if (shotIn > 0 && --shotIn == 0) {
+                Screenshot.grab(client.gameDirectory, client.gameRenderer.mainRenderTarget(),
+                        message -> say(message.getString()));
+            }
             if (ball.holdDue()) {
                 holdAction(client, client.gui.screen());
             }
@@ -61,8 +69,10 @@ public class StaticClient implements ClientModInitializer {
             if (client.gui.screen() == null) {
                 GameHud.draw(client, graphics);
                 controls.followBall(graphics.guiWidth(), graphics.guiHeight());
-                ball.draw(graphics, graphics.guiWidth(), graphics.guiHeight(), true);
-                drawNotice(graphics, graphics.guiWidth());
+                if (shotIn == 0) {
+                    ball.draw(graphics, graphics.guiWidth(), graphics.guiHeight(), true);
+                    drawNotice(graphics, graphics.guiWidth());
+                }
             }
         });
 
@@ -73,8 +83,10 @@ public class StaticClient implements ClientModInitializer {
                 return;
             }
             ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> {
-                ball.draw(graphics, s.width, s.height, false);
-                drawNotice(graphics, s.width);
+                if (shotIn == 0) {
+                    ball.draw(graphics, s.width, s.height, false);
+                    drawNotice(graphics, s.width);
+                }
             });
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
                     !ball.press(event, s.width, s.height));
@@ -94,7 +106,7 @@ public class StaticClient implements ClientModInitializer {
     private static void holdAction(Minecraft client, Screen parent) {
         int action = (int) Settings.INSTANCE.get("ball.hold", 0);
         if (action != 3) {
-            comingSoon(client, action);
+            run(client, action);
             return;
         }
         if (parent instanceof AbstractContainerScreen && client.player != null) {
@@ -104,10 +116,22 @@ public class StaticClient implements ClientModInitializer {
         client.gui.setScreen(new BallMenuScreen(parent));
     }
 
-    /** The actions themselves are added in later versions. */
-    static void comingSoon(Minecraft client, int action) {
-        notice = (action == 1 ? "Screenshot" : "Press " + KeyActions.label(client)) + ": not added yet";
-        noticeUntil = System.currentTimeMillis() + 1500;
+    /** 1 takes a screenshot, 2 presses the chosen key. */
+    static void run(Minecraft client, int action) {
+        if (action == 1) {
+            noticeUntil = 0;
+            shotIn = 3;
+        } else {
+            String problem = KeyActions.press(client);
+            if (problem != null) {
+                say(problem);
+            }
+        }
+    }
+
+    private static void say(String text) {
+        notice = text;
+        noticeUntil = System.currentTimeMillis() + 2000;
     }
 
     private static void drawNotice(GuiGraphicsExtractor graphics, int width) {

@@ -33,7 +33,7 @@ Minecraft 26.3 · Fabric · Client-side
 | **Sound** | Master, music and weather volume. |
 | **Your style** | Menu colors, menu size, ball size and opacity, pinned favorites. |
 
-**In progress:** holding the ball to take a screenshot, press a key or open a small menu. The settings screens exist, but the actions do nothing yet.
+**Hold the ball** to take a screenshot, press a key (Esc, Toggle GUI, perspective, chat and more) or open a small pop-up with both. Turn it on in the Ball tab.
 
 ## Install
 

@@ -66,7 +66,7 @@ public record Page(String name, String about, String[] icon, List<Row> rows) {
             "..#####..", ".#.....#.", "#..###..#", "#.#####.#", "#.#####.#",
             "#.#####.#", "#..###..#", ".#.....#.", "..#####.."}, List.of(
             section("Hold Action"),
-            choice("ball.hold", "Action", "What holding the ball does", "Off", "Screenshot", "Keybind", "Menu"),
+            choice("ball.hold", "Action", "What holding the ball does", "Off", "Screenshot", "Keybind", "Pop-up"),
             slider("ball.holdTime", "Hold Time", "How long to hold the ball", 5, 50, 5, " s"),
             button("ball.key", "Keybind", "", "Change"),
             section("Look"),

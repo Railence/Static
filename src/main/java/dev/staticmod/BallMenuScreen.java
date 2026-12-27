@@ -54,7 +54,7 @@ class BallMenuScreen extends Screen {
         if (chosen == pressed) {
             onClose();
             if (chosen >= 0) {
-                StaticClient.comingSoon(minecraft, chosen + 1);
+                StaticClient.run(minecraft, chosen + 1);
             }
         }
         pressed = -2;
