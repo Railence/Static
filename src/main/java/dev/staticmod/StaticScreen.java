@@ -87,8 +87,6 @@ class StaticScreen extends Screen implements Menu.Host {
             case "fps" -> Integer.toString(minecraft.getFps());
             case "ping" -> GameHud.ping(minecraft);
             case "time" -> GameHud.time();
-            case "sizes" -> minecraft.getWindow().getScreenWidth() + " / " + minecraft.getWindow().getWidth();
-            case "scales" -> LookSpeed.RESOLUTION_PERCENT + "% / " + LookSpeed.resolutionNow() + "%";
             default -> "";
         };
     }

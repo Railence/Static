@@ -55,6 +55,7 @@ public final class PlayTouch {
         if (!Touch.connected) {
             return;
         }
+        LookSpeed.measure(client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight());
         List<Touch.Finger> fingers = Touch.fingers();
         if (!fingers.isEmpty()) {
             lastTouch = System.currentTimeMillis();
@@ -114,7 +115,7 @@ public final class PlayTouch {
             if (finger.serial() == ballFinger) {
                 ball.dragTo(px, py, width, height);
             } else if (finger.serial() == lookFinger) {
-                look(client, finger.x() - lastX, finger.y() - lastY);
+                look(finger.x() - lastX, finger.y() - lastY);
                 lastX = finger.x();
                 lastY = finger.y();
                 gestures.move(client, finger.x(), finger.y(), (double) width / height);
@@ -129,8 +130,8 @@ public final class PlayTouch {
     }
 
     /** Collects finger movement in screen pixels, the same unit a mouse reports. */
-    private void look(Minecraft client, double shareX, double shareY) {
-        moveX += shareX * client.getWindow().getScreenWidth() * LookSpeed.factor();
-        moveY += shareY * client.getWindow().getScreenHeight() * LookSpeed.factor();
+    private void look(double shareX, double shareY) {
+        moveX += LookSpeed.moveX(shareX);
+        moveY += LookSpeed.moveY(shareY);
     }
 }

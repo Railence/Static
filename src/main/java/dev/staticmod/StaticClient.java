@@ -26,7 +26,8 @@ public class StaticClient implements ClientModInitializer {
                 new KeyMapping("key.static.open", InputConstants.KEY_RSHIFT, category));
 
         Touch.start();
-        LookSpeed.factor();
+        // read the launcher settings now, while they still match the window
+        LookSpeed.measure(0, 0);
         ball = new FloatingBall();
         controls = new PlayTouch(ball);
 

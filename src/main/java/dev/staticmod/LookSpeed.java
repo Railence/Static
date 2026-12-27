@@ -7,8 +7,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Copies DroidBridge's own touch camera math: finger movement in real screen pixels, times
- * the launcher's camera sensitivity. Minecraft's sensitivity is then applied by the game.
+ * Camera speed: finger movement in real screen pixels, times DroidBridge's camera
+ * sensitivity, so it is the same at every resolution. Minecraft's sensitivity is then
+ * applied by the game.
  */
 final class LookSpeed {
     private static final String PREFS = "/data/data/ca.dnamobile.droidbridgelauncher/shared_prefs/";
@@ -21,32 +22,35 @@ final class LookSpeed {
     private LookSpeed() {
     }
 
-    /** Turns game window pixels into the pixels DroidBridge would have sent. */
-    static double factor() {
-        double camera = CAMERA_PERCENT > 0 ? Math.pow(CAMERA_PERCENT / 100.0, 1.5) : 1;
-        double scale = RESOLUTION_PERCENT > 0 ? RESOLUTION_PERCENT / 100.0 : 1;
-        return camera / scale;
-    }
+    private static double screenWidth;
+    private static double screenHeight;
 
-    private static long checked;
-    private static int now = -1;
-
-    /** What the launcher's file says now, looked up at most once a second. */
-    static int resolutionNow() {
-        if (System.currentTimeMillis() - checked > 1000) {
-            checked = System.currentTimeMillis();
-            now = read("game_resolution_scale_percent",
-                    "launcher_resolution_preferences", "launcher_preferences");
+    /**
+     * Works out the phone's real screen size from the first window size seen. The launcher can
+     * change the resolution while playing, which resizes the window, but the screen under the
+     * finger stays the same, so it is measured only once.
+     */
+    static void measure(int windowWidth, int windowHeight) {
+        if (screenWidth > 0 || windowWidth <= 0 || windowHeight <= 0) {
+            return;
         }
-        return now;
+        double scale = RESOLUTION_PERCENT > 0 ? RESOLUTION_PERCENT / 100.0 : 1;
+        screenWidth = windowWidth / scale;
+        screenHeight = windowHeight / scale;
+        System.out.println("[Static] Screen " + screenWidth + " x " + screenHeight);
     }
 
-    static String describe() {
-        return "Camera " + show(CAMERA_PERCENT) + ", resolution " + show(RESOLUTION_PERCENT);
+    /** A swipe across part of the screen, as the mouse movement DroidBridge would send at 100%. */
+    static double moveX(double share) {
+        return share * screenWidth * camera();
     }
 
-    private static String show(int percent) {
-        return percent > 0 ? percent + "%" : "unknown";
+    static double moveY(double share) {
+        return share * screenHeight * camera();
+    }
+
+    private static double camera() {
+        return CAMERA_PERCENT > 0 ? Math.pow(CAMERA_PERCENT / 100.0, 1.5) : 1;
     }
 
     private static int read(String key, String... files) {
