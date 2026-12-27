@@ -18,14 +18,13 @@ jobs:
         run: |
           jar=""
           for j in $(find ~/.gradle . -name '*.jar' -iname '*minecraft*'); do if unzip -l "$j" 2>/dev/null | grep -q ' net/minecraft/client/Minecraft.class'; then jar="$j"; break; fi; done
-          echo "jar: $jar"
           q() { echo "== $1"; javap -p -classpath "$jar" "$1" | grep -iE "$2" || true; }
-          q net.minecraft.client.KeyboardHandler 'keyPress|debug|screenshot|class'
-          q net.minecraft.client.Screenshot 'static|class'
-          q net.minecraft.client.Options 'hide|perspective|camera|keyScreenshot|keyToggle|keyFullscreen|keyMappings|keyDebug|smooth'
-          q net.minecraft.client.gui.Gui 'hide|hidden|toggle|chat|class|hud'
-          q net.minecraft.client.gui.Hud 'hide|hidden|toggle|public void'
-          q net.minecraft.client.Minecraft 'RenderTarget|gameDirectory|openChat|pauseGame|keyboardHandler|gameRenderer'
-          q net.minecraft.client.renderer.GameRenderer 'RenderTarget'
-          q net.minecraft.client.input.KeyEvent '.'
-          q com.mojang.blaze3d.platform.InputConstants 'KEY_ESCAPE|KEY_F1|KEY_F3|KEY_F5|PRESS|RELEASE|getKey'
+          q 'net.minecraft.network.chat.Style' 'withFont'
+          q 'net.minecraft.network.chat.FontDescription$Resource' '.'
+          q net.minecraft.client.resources.sounds.SimpleSoundInstance 'static'
+          q net.minecraft.sounds.SoundEvent 'static'
+          q net.minecraft.client.sounds.SoundManager ' play'
+          q net.minecraft.client.gui.GuiGraphicsExtractor ' text\(| blit\(|Scissor'
+          q net.minecraft.client.gui.Font 'int width'
+          echo "== classes"; unzip -l "$jar" | grep -iE 'truetype|GlyphBitmap|GlyphInfo' | awk '{print $4}'
+          for c in $(unzip -l "$jar" | grep -iE 'TrueTypeGlyphProvider|/GlyphBitmap\.class' | awk '{print $4}' | sed 's/\.class$//' | tr / .); do echo "== code $c"; javap -c -p -classpath "$jar" "$c" | grep -E 'class|float getTop|float getBearing|ldc|FreeType\.|bitmap_top|fdiv|fsub|FT_Get_Font_Format|public .*\(' | head -80; done
