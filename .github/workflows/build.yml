@@ -20,8 +20,15 @@ jobs:
         with:
           name: Static-mod
           path: build/libs/
-      - name: publish download page
+      - name: publish release
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "build-${{ github.run_number }}" build/libs/*.jar --title "Static test build ${{ github.run_number }}" --notes "Test build for Minecraft 26.3 (Fabric)." --target "${{ github.sha }}"
+        run: |
+          version=$(sed -n 's/^version=//p' gradle.properties)
+          # one release per version; other pushes only check that the mod still builds
+          if gh release view "v$version" >/dev/null 2>&1 || gh release list --limit 100 --json name --jq '.[].name' | grep -qx "Static $version"; then
+            echo "v$version is already published"
+          else
+            gh release create "v$version" build/libs/*.jar --title "Static $version" --notes "Static $version for Minecraft 26.3 (Fabric)." --target "${{ github.sha }}"
+          fi

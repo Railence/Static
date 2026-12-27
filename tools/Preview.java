@@ -132,8 +132,12 @@ public class Preview {
 
     static final class Host implements Menu.Host {
         final Map<String, Integer> values = new HashMap<>(Map.of("render", 12, "sim", 8, "bright", 50,
-                "fov", 70, "menu.scale", 100, "ball.holdTime", 10, "bob", 1, "clouds", 2, "ball.size", 1, "ball.opacity", 65, "preset", -1));
+                "fov", 70, "menu.scale", 100, "bob", 1, "clouds", 2, "ball.size", 1, "ball.opacity", 65, "preset", -1));
         final java.util.List<String> log = new ArrayList<>();
+
+        Host() {
+            values.put("ball.holdTime", 10);
+        }
 
         public int value(String id) { return values.getOrDefault(id, 0); }
         public void change(String id, int v) { values.put(id, v); log.add(id + "=" + v); }
