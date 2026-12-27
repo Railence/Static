@@ -4,66 +4,41 @@ import java.util.HashMap;
 import java.util.Map;
 import dev.staticmod.ui.Atlas;
 import dev.staticmod.ui.Canvas;
+import dev.staticmod.ui.Shapes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FontDescription;
-import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
-/** Draws the menu with Minecraft's own graphics, in Static's own font. */
+/** Draws the menu with Minecraft's own graphics and font. */
 final class McCanvas implements Canvas {
     private static final Identifier SHAPES =
             Identifier.fromNamespaceAndPath("static", "textures/gui/shapes.png");
+    /** A soft round light, made by tools/make_glow.py. */
+    private static final Identifier GLOW =
+            Identifier.fromNamespaceAndPath("static", "textures/gui/glow.png");
+    private static final int GLOW_SIZE = 256;
+    /** One-letter texts, made once, for titles drawn letter by letter. */
+    private static final String[] LETTERS = new String[128];
+
+    static {
+        for (char c = 0; c < 128; c++) {
+            LETTERS[c] = String.valueOf(c);
+        }
+    }
 
     private static final Map<String, Identifier> PICTURES = new HashMap<>();
-    /** A streak's lean: the angle of the blue lines in the logo. */
-    private static final float LEAN = (float) Math.toRadians(-38);
-    /** The font is made once per GUI scale (1 to 4), so its letters stay sharp. */
-    private static final Style[] BODY = fonts("ui_");
-    private static final Style[] HEADING = fonts("title_");
-    /** Text ready to draw, kept so nothing new is made every frame. */
-    private static final Map<String, Component> BODY_TEXT = new HashMap<>();
-    private static final Map<String, Component> HEADING_TEXT = new HashMap<>();
-    private static int cachedScale;
-
     private final GuiGraphicsExtractor g;
     private final int scale;
-    private final int font;
+    /** How much bigger headings are; picked so the font's pixels stay square and sharp. */
+    private final float heading;
     private double opacity = 1;
 
     McCanvas(GuiGraphicsExtractor g) {
         this.g = g;
         this.scale = Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
-        this.font = Math.min(scale, 4) - 1;
-        if (scale != cachedScale) {
-            cachedScale = scale;
-            BODY_TEXT.clear();
-            HEADING_TEXT.clear();
-        }
-    }
-
-    private static Style[] fonts(String name) {
-        Style[] styles = new Style[4];
-        for (int i = 0; i < 4; i++) {
-            styles[i] = Style.EMPTY.withFont(new FontDescription.Resource(
-                    Identifier.fromNamespaceAndPath("static", name + (i + 1))));
-        }
-        return styles;
-    }
-
-    private static Component styled(Map<String, Component> cache, Style style, String text) {
-        Component component = cache.get(text);
-        if (component == null) {
-            if (cache.size() > 600) {
-                cache.clear(); // numbers that change keep adding new ones
-            }
-            component = Component.literal(text).withStyle(style);
-            cache.put(text, component);
-        }
-        return component;
+        this.heading = Math.round(scale * 1.5f) / (float) scale;
     }
 
     @Override
@@ -129,26 +104,6 @@ final class McCanvas implements Canvas {
 
     @Override
     public void text(String text, int x, int y, int argb) {
-        draw(styled(BODY_TEXT, BODY[font], text), x, y, argb);
-    }
-
-    @Override
-    public int textWidth(String text) {
-        return Minecraft.getInstance().font.width(styled(BODY_TEXT, BODY[font], text));
-    }
-
-    /** y is the top of the capitals; the bigger font sits 3 units lower to line up. */
-    @Override
-    public void title(String text, int x, int y, int argb) {
-        draw(styled(HEADING_TEXT, HEADING[font], text), x, y + 3, argb);
-    }
-
-    @Override
-    public int titleWidth(String text) {
-        return Minecraft.getInstance().font.width(styled(HEADING_TEXT, HEADING[font], text));
-    }
-
-    private void draw(Component text, int x, int y, int argb) {
         int color = fade(argb);
         // nearly invisible text would be drawn solid by the game
         if ((color >>> 24) > 8) {
@@ -157,14 +112,60 @@ final class McCanvas implements Canvas {
     }
 
     @Override
-    public void streak(double x, double y, double length, double thickness, int argb) {
-        int halfLength = (int) Math.round(length * scale / 2);
-        int halfThickness = Math.max(1, (int) Math.round(thickness * scale / 2));
+    public int textWidth(String text) {
+        return Minecraft.getInstance().font.width(text);
+    }
+
+    @Override
+    public void title(String text, int x, int y, int argb) {
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(heading);
+        text(text, 0, 0, argb);
+        g.pose().popMatrix();
+    }
+
+    @Override
+    public int titleWidth(String text) {
+        return (int) Math.ceil(textWidth(text) * heading);
+    }
+
+    @Override
+    public void wave(String text, int x, int y, int from, int to, double phase) {
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(heading);
+        int at = 0;
+        for (int i = 0; i < text.length(); i++) {
+            String letter = LETTERS[text.charAt(i) & 127];
+            text(letter, at, 0, Shapes.mix(from, to, 0.5 + 0.5 * Math.sin(phase - i * 0.7)));
+            at += textWidth(letter);
+        }
+        g.pose().popMatrix();
+    }
+
+    @Override
+    public void across(int x1, int y1, int x2, int y2, int left, int right) {
+        if (x2 <= x1 || y2 <= y1) {
+            return;
+        }
+        g.pose().pushMatrix();
+        g.pose().scale(1f / scale);
+        // the game only fades top to bottom, so draw it lying on its side
+        g.pose().translate(x1, y2);
+        g.pose().rotate((float) (-Math.PI / 2));
+        g.fillGradient(0, 0, y2 - y1, x2 - x1, fade(left), fade(right));
+        g.pose().popMatrix();
+    }
+
+    @Override
+    public void glow(double x, double y, double w, double h, double degrees, int argb) {
         g.pose().pushMatrix();
         g.pose().translate((float) x, (float) y);
-        g.pose().rotate(LEAN);
-        g.pose().scale(1f / scale);
-        g.fill(-halfLength, -halfThickness, halfLength, halfThickness, fade(argb));
+        g.pose().rotate((float) Math.toRadians(degrees));
+        g.pose().scale((float) (w / GLOW_SIZE), (float) (h / GLOW_SIZE));
+        g.blit(RenderPipelines.GUI_TEXTURED, GLOW, -GLOW_SIZE / 2, -GLOW_SIZE / 2, 0, 0,
+                GLOW_SIZE, GLOW_SIZE, GLOW_SIZE, GLOW_SIZE, fade(argb));
         g.pose().popMatrix();
     }
 

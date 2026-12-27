@@ -28,7 +28,7 @@ public interface Canvas {
 
     int textWidth(String text);
 
-    /** Bigger heading text; y is the top of the capital letters. */
+    /** Heading text, half as big again; y is the top of the capital letters. */
     void title(String text, int x, int y, int argb);
 
     int titleWidth(String text);
@@ -36,8 +36,14 @@ public interface Canvas {
     /** Fades everything drawn from now on; 1 is solid. */
     void alpha(double factor);
 
-    /** A thin leaning bar like the streaks in the logo, centred on (x, y). */
-    void streak(double x, double y, double length, double thickness, int argb);
+    /** A box in screen pixels that fades from the left colour to the right colour. */
+    void across(int x1, int y1, int x2, int y2, int left, int right);
+
+    /** A soft light centred on (x, y), in menu units, stretched to w by h and turned by degrees. */
+    void glow(double x, double y, double w, double h, double degrees, int argb);
+
+    /** A title whose letters flow between two colours; phase moves the flow along. */
+    void wave(String text, int x, int y, int from, int to, double phase);
 
     void clip(int x1, int y1, int x2, int y2);
 

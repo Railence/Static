@@ -15,7 +15,7 @@ final class ColorPicker {
     void draw(Canvas c, Menu.Host host, int x, int y, int w) {
         int half = w / 2;
         Shapes.cut(c, x, y + 4, w, 16, 7, Shapes.LEAN, Theme.TRACK);
-        Shapes.cut(c, x + slot * half, y + 4, half, 16, 7, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_DEEP);
+        Shapes.cutAcross(c, x + slot * half, y + 4, half, 16, 7, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_2);
         Shapes.centered(c, "Primary", x + half / 2, y + 8, slot == 0 ? Theme.ON_ACCENT : Theme.MUTED);
         Shapes.centered(c, "Secondary", x + half + half / 2, y + 8, slot == 1 ? Theme.ON_ACCENT : Theme.MUTED);
 

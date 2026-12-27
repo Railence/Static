@@ -36,8 +36,8 @@ public record BallMenu(int x, int y, boolean rightOfBall) {
             c.alpha(ease);
             boolean on = pressed == i;
             // solid, because it opens over menus and their text
-            Shapes.cut(c, left, top, W, ROW - 4, 8, Shapes.LEAN,
-                    on ? Theme.ACCENT : 0xFF000000 | Theme.PANEL_TOP, on ? Theme.ACCENT_DEEP : 0xFF000000 | Theme.PANEL_BOTTOM);
+            Shapes.cutAcross(c, left, top, W, ROW - 4, 8, Shapes.LEAN,
+                    on ? Theme.ACCENT : 0xFF000000 | Theme.PANEL_TOP, on ? Theme.ACCENT_2 : 0xFF000000 | Theme.PANEL_BOTTOM);
             Shapes.cutEdge(c, left, top, W, ROW - 4, 8, Shapes.LEAN, Theme.EDGE);
             Shapes.centered(c, Shapes.fit(c, names[i], W - 20), left + W / 2, top + 8,
                     on ? Theme.ON_ACCENT : Theme.TEXT);
@@ -53,7 +53,7 @@ public record BallMenu(int x, int y, boolean rightOfBall) {
         int x = (width - w) / 2;
         int y = 8 - (int) Math.round((1 - ease) * 10);
         c.alpha(ease);
-        Shapes.cut(c, x, y, w, 20, 7, Shapes.LEAN, 0xFF000000 | Theme.PANEL_TOP, 0xFF000000 | Theme.PANEL_BOTTOM);
+        Shapes.cutAcross(c, x, y, w, 20, 7, Shapes.LEAN, 0xFF000000 | Theme.PANEL_TOP, 0xFF000000 | Theme.PANEL_BOTTOM);
         Shapes.cutEdge(c, x, y, w, 20, 7, Shapes.LEAN, Theme.EDGE);
         Shapes.cut(c, x + 9, y + 6, 6, 8, 4, Shapes.LEAN, Theme.ACCENT);
         c.text(text, x + 20, y + 7, Theme.TEXT);

@@ -93,6 +93,22 @@ public final class Shapes {
 
     /** A box with 45 degree cut corners, fading from the top colour to the bottom colour. */
     public static void cut(Canvas c, int x, int y, int w, int h, int size, int corners, int top, int bottom) {
+        cut(c, x, y, w, h, size, corners, top, bottom, false);
+    }
+
+    /** The same box, fading from the left colour to the right colour. */
+    public static void cutAcross(Canvas c, int x, int y, int w, int h, int size, int corners, int left, int right) {
+        cut(c, x, y, w, h, size, corners, left, right, true);
+    }
+
+    /** A plain box fading from left to right. */
+    public static void across(Canvas c, int x, int y, int w, int h, int left, int right) {
+        int s = c.scale();
+        c.across(x * s, y * s, (x + w) * s, (y + h) * s, left, right);
+    }
+
+    private static void cut(Canvas c, int x, int y, int w, int h, int size, int corners, int from, int to,
+            boolean sideways) {
         int s = c.scale();
         int left = x * s;
         int up = y * s;
@@ -105,7 +121,7 @@ public final class Shapes {
         int tl = r[0], tr = r[1], bl = r[2], br = r[3];
         int l = Math.max(tl, bl);
         int rr = Math.max(tr, br);
-        Fade fade = new Fade(c, up, height, top, bottom);
+        Fade fade = sideways ? new Fade(c, left, width, from, to, true) : new Fade(c, up, height, from, to, false);
         fade.box(left + l, up, left + width - rr, up + height);
         fade.box(left + tl, up, left + l, up + tl);
         fade.box(left, up + tl, left + l, up + height - bl);
@@ -120,7 +136,7 @@ public final class Shapes {
     }
 
     public static void cut(Canvas c, int x, int y, int w, int h, int size, int corners, int color) {
-        cut(c, x, y, w, h, size, corners, color, color);
+        cut(c, x, y, w, h, size, corners, color, color, false);
     }
 
     /** The thin line around a cut box. */
@@ -161,21 +177,26 @@ public final class Shapes {
         return r;
     }
 
-    /** One top to bottom fade shared by all the pieces of a shape. */
-    private record Fade(Canvas c, int up, int height, int top, int bottom) {
-        int at(int y) {
-            return top == bottom ? top : mix(top, bottom, (y - up) / (double) height);
+    /** One fade shared by all the pieces of a shape, top to bottom or left to right. */
+    private record Fade(Canvas c, int start, int length, int from, int to, boolean sideways) {
+        int at(int position) {
+            return from == to ? from : mix(from, to, (position - start) / (double) length);
         }
 
         void box(int x1, int y1, int x2, int y2) {
-            if (x2 > x1 && y2 > y1) {
+            if (x2 <= x1 || y2 <= y1) {
+                return;
+            }
+            if (sideways && from != to) {
+                c.across(x1, y1, x2, y2, at(x1), at(x2));
+            } else {
                 Shapes.box(c, x1, y1, x2, y2, at(y1), at(y2));
             }
         }
 
         void corner(int x, int y, int size, int which) {
             if (size > 0) {
-                c.corner(x, y, size, Atlas.CUT, which, at(y + size / 2));
+                c.corner(x, y, size, Atlas.CUT, which, at((sideways ? x : y) + size / 2));
             }
         }
     }

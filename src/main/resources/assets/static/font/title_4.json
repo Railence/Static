@@ -1,6 +1,0 @@
-{
-  "providers": [
-    {"type": "ttf", "file": "static:chakra_bold.ttf", "size": 14, "oversample": 4, "shift": [0, 0]},
-    {"type": "reference", "id": "minecraft:default"}
-  ]
-}

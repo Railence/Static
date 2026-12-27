@@ -97,3 +97,5 @@ own synthesized sounds with on/off + volume, short time-based animations with an
 rail on the left, hairline rows instead of cards, no blur. Keep: menu size slider, locking sliders with
 dots and arrows, Minecraft setting names, colour picker, everything that already works.
 Horizon cannot run Fabric Java mods, so it is not a target.
+
+- 1.4.1 (27 Dec): user disliked the custom font and found 1.4.0 too flat. Now Minecraft's own font, gradients, drifting light and streaks, setting cards, glows. Preview video: `java -cp out/classes Preview film`, then ffmpeg on out/film.

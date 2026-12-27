@@ -55,9 +55,9 @@ public final class Menu {
     private static final int PAD = 6;
     private static final int ARROW_W = 15;
     private static final int ARROW_GAP = 4;
-    private static final int OPEN_MS = 170;
+    private static final int OPEN_MS = 230;
     private static final int CLOSE_MS = 110;
-    private static final int PAGE_MS = 190;
+    private static final int PAGE_MS = 280;
     /** A locked slider moves on only after the finger passes this much of a step. */
     private static final double STICKY = 0.7;
     private static final String[] STAR = {"...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", ".#...#."};
@@ -166,6 +166,64 @@ public final class Menu {
         return 1 - left * left * left;
     }
 
+    private static double overshoot(double t) {
+        double left = Math.max(0, Math.min(1, t)) - 1;
+        return 1 + 2.6 * left * left * left + 1.6 * left * left;
+    }
+
+    private static int tint(int color, int alpha) {
+        return (Math.max(0, Math.min(255, alpha)) << 24) | (color & 0xFFFFFF);
+    }
+
+    /** The time the moving decorations run on; it stands still when animations are off. */
+    private double clock() {
+        return motion ? now % 3_600_000 : 1234;
+    }
+
+    /** Drifting lights and streaks behind everything on the panel. */
+    private void backdrop(Canvas c, int x, int y, int w, int h) {
+        double t = clock();
+        c.clip(x + 1, y + 1, x + w - 1, y + h - 1);
+        c.glow(x + w * 0.45 + Math.sin(t / 1900) * 70, y + 8 + Math.cos(t / 2600) * 30, 340, 230, 0,
+                tint(Theme.ACCENT, 0x70));
+        c.glow(x + w - 80 + Math.cos(t / 2300) * 60, y + h - 10 + Math.sin(t / 1700) * 45, 310, 250, 0,
+                tint(Theme.ACCENT_2, 0x55));
+        // streaks of light cross the panel the way the lines cross the logo
+        for (int i = 0; i < 4; i++) {
+            double way = (t / (2600.0 + i * 700) + i * 0.29) % 1;
+            double along = way * 520 - 260;
+            double cx = x + w * (0.22 + i * 0.22) + along * 0.788;
+            double cy = y + h * 0.5 - along * 0.616;
+            int strength = (int) (Math.sin(way * Math.PI) * (i % 2 == 0 ? 0xC0 : 0x80));
+            if (Theme.light(Theme.TEXT) < 0.5) {
+                strength /= 3; // on a light panel strong streaks look like scratches
+            }
+            c.glow(cx, cy, 130 + i * 20, i % 2 == 0 ? 5 : 3, -38, tint(Theme.ACCENT_2, strength));
+        }
+        c.unclip();
+        // and a light runs along the top edge, stopping where the corner is cut
+        c.clip(x + 1, y, x + w - 16, y + 5);
+        c.glow(x + (t % 3800) / 3800 * (w + 200) - 100, y + 1, 180, 6, 0, tint(Theme.ACCENT_2, 0xFF));
+        c.unclip();
+    }
+
+    /** A flash of light that sweeps over a coloured shape every few seconds. */
+    private void shine(Canvas c, int x, int y, int w, int h, int later) {
+        double way = ((now + later) % 2800) / 650.0;
+        if (!motion || way >= 1) {
+            return;
+        }
+        c.clip(x + 3, y, x + w - 3, y + h);
+        c.glow(x - 12 + (w + 24) * way, y + h / 2.0, 22, h * 2.4, 25, 0x90FFFFFF);
+        c.unclip();
+    }
+
+    private void card(Canvas c, int x, int y, int w, int h, double lit) {
+        Shapes.cutAcross(c, x, y, w, h, 8, Shapes.LEAN,
+                Shapes.mix(Theme.CARD_FROM, tint(Theme.ACCENT, 0x70), lit),
+                Shapes.mix(Theme.CARD_TO, tint(Theme.ACCENT_2, 0x1C), lit));
+    }
+
     public void draw(Canvas c, int width, int height, long time) {
         motion = store.get("ui.motion", 1) > 0;
         long passed = lastDraw < 0 ? 0 : Math.max(0, Math.min(100, time - lastDraw));
@@ -174,6 +232,7 @@ public final class Menu {
         now = time;
         if (opened < 0) {
             opened = time;
+            switched = time;
             host.sound("open");
         }
         coast(passed);
@@ -192,8 +251,9 @@ public final class Menu {
         int x = (width - w) / 2;
         int y = (height - h) / 2;
         double size = Math.max(25, Math.min(100, store.get("menu.scale", 100))) / 100.0;
-        // grows the last little bit into place
-        zoom = size * (0.94 + 0.06 * shown);
+        // springs into place, a touch past full size and back
+        double spring = !motion || closing >= 0 ? shown : overshoot((time - opened) / (double) OPEN_MS);
+        zoom = size * (0.9 + 0.1 * spring);
         midX = width / 2.0;
         midY = height / 2.0;
 
@@ -202,7 +262,9 @@ public final class Menu {
         Shapes.cut(c, x + 3, y + 5, w, h, 16, corners, 0x55000000);
         Shapes.cut(c, x, y, w, h, 16, corners, Theme.PANEL_TOP, Theme.PANEL_BOTTOM);
         int rail = w >= 360 ? 98 : 86;
-        Shapes.cut(c, x, y, rail, h, 16, Shapes.BL, Theme.RAIL);
+        Shapes.cut(c, x, y, rail, h, 16, Shapes.BL, Theme.RAIL,
+                Shapes.mix(Theme.RAIL, 0xF6000000 | (Theme.ACCENT & 0xFFFFFF), 0.14));
+        backdrop(c, x, y, w, h);
         rail(c, x, y, rail, h);
         page(c, x + rail + 8, y, w - rail - 14, h);
         Shapes.cutEdge(c, x, y, w, h, 16, corners, Theme.EDGE);
@@ -213,7 +275,7 @@ public final class Menu {
         if (size < 0.6) {
             int bw = c.textWidth("Full Size") + 30;
             int bx = (width - bw) / 2;
-            Shapes.cut(c, bx, 8, bw, 22, 8, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_DEEP);
+            Shapes.cutAcross(c, bx, 8, bw, 22, 8, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_2);
             Shapes.centered(c, "Full Size", width / 2, 16, Theme.ON_ACCENT);
             hits.add(new Hit(FULL_SIZE, 0, null, bx, 8, bw, 22));
         }
@@ -221,8 +283,10 @@ public final class Menu {
     }
 
     private void rail(Canvas c, int x, int y, int w, int h) {
+        double t = clock();
+        c.glow(x + 20, y + 19, 60, 60, 0, tint(Theme.ACCENT, (int) (0x70 + 0x30 * Math.sin(t / 700))));
         c.image("ball", x + 8, y + 7, 24, 0xFF);
-        c.title("Static", x + 37, y + 14, Theme.TEXT);
+        c.wave("Static", x + 37, y + 14, Theme.TEXT, Theme.ACCENT_2, t / 450);
         Shapes.rect(c, x + 8, y + 36, w - 16, 1, Theme.LINE);
 
         int count = Page.ALL.size();
@@ -244,8 +308,11 @@ public final class Menu {
         c.clip(sideLeft, sideTop, sideRight, sideBottom);
         int markerY = top + (int) Math.round(marker * step) + 2;
         int stretch = (int) Math.round(behind * 6);
-        Shapes.cut(c, x + 5, markerY - (tab < marker ? stretch : 0), w - 10, step - 4 + stretch, 9, Shapes.LEAN,
-                Theme.ACCENT, Theme.ACCENT_DEEP);
+        int bladeY = markerY - (tab < marker ? stretch : 0);
+        int bladeH = step - 4 + stretch;
+        c.glow(x + w / 2.0, bladeY + bladeH / 2.0, w * 1.5, bladeH * 2.4, 0, tint(Theme.ACCENT, 0x60));
+        Shapes.cutAcross(c, x + 5, bladeY, w - 10, bladeH, 9, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_2);
+        shine(c, x + 5, bladeY, w - 10, bladeH, 0);
         for (int i = 0; i < count; i++) {
             int rowY = top + i * step;
             if (rowY + step <= sideTop || rowY >= sideBottom) {
@@ -329,11 +396,14 @@ public final class Menu {
         double arrived = !motion ? 1 : ease((now - switched) / (double) PAGE_MS);
 
         c.title(page.name(), x + 6, y + 10, Theme.TEXT);
-        c.text(Shapes.fit(c, page.about(), w - 76), x + 6, y + 25, Theme.FAINT);
+        c.text(Shapes.fit(c, page.about(), w - 76), x + 6, y + 26, Theme.FAINT);
         int closeX = x + w - 24;
         Shapes.cut(c, closeX, y + 10, 22, 22, 7, Shapes.LEAN, Theme.RAISED);
         Shapes.icon(c, CROSS, closeX + 8, y + 18, Theme.TEXT);
         hits.add(new Hit(CLOSE, 0, null, closeX - 8, y, 36, 40));
+        // a short line under the title that breathes
+        int line = (int) (c.titleWidth(page.name()) * (0.75 + 0.25 * Math.sin(clock() / 600)));
+        Shapes.across(c, x + 6, y + 22, line, 1, Theme.ACCENT_2, Theme.ACCENT_2 & 0xFFFFFF);
         if (tab > 0) {
             String fps = host.info("fps") + " FPS";
             c.text(fps, closeX - 9 - c.textWidth(fps), y + 18, Theme.FAINT);
@@ -364,15 +434,11 @@ public final class Menu {
                 if (late < 1) {
                     c.alpha(solid * late);
                 }
-                int at = x + (int) Math.round((1 - late) * 14);
+                int at = x + (int) Math.round((1 - late) * 28);
                 if (row.kind() == Row.Kind.SECTION) {
-                    section(c, row.name(), at + 6, rowY + 8);
+                    section(c, row.name(), at + 6, rowY + 8, rowW - 2 * PAD - 5);
                 } else {
                     row(c, row, at + PAD, rowY, rowW - 2 * PAD);
-                    if (row.kind() != Row.Kind.HERO && i + 1 < rows.size()
-                            && rows.get(i + 1).kind() != Row.Kind.SECTION) {
-                        Shapes.rect(c, at + PAD, rowY + row.height() - 1, rowW - 2 * PAD, 1, Theme.LINE);
-                    }
                     int top = Math.max(rowY, contentTop);
                     int bottom = Math.min(rowY + row.height(), contentBottom);
                     if (row.canPin() && rowY + 17 > contentTop && rowY < contentBottom) {
@@ -405,35 +471,40 @@ public final class Menu {
         }
     }
 
-    /** Two little streaks and the section's name. */
-    private static void section(Canvas c, String name, int x, int y) {
+    /** Two little streaks, the section's name and a line that fades away. */
+    private static void section(Canvas c, String name, int x, int y, int w) {
         Shapes.cut(c, x, y, 6, 7, 4, Shapes.LEAN, Theme.ACCENT);
         Shapes.cut(c, x + 5, y, 6, 7, 4, Shapes.LEAN, Theme.ACCENT_DEEP);
-        c.text(name, x + 15, y, Theme.MUTED);
+        c.text(name, x + 15, y, Theme.TEXT);
+        int from = x + 22 + c.textWidth(name);
+        Shapes.across(c, from, y + 3, x + w - from, 1, tint(Theme.ACCENT, 0xB0), tint(Theme.ACCENT, 0));
     }
 
     private void hero(Canvas c, int x, int y, int w) {
-        Shapes.cut(c, x, y + 3, w, 69, 14, Shapes.TR | Shapes.BL, Theme.HERO);
-        // the logo's two streaks, drifting slowly behind the numbers
-        c.clip(x + 14, y + 4, x + w - 14, y + 71);
-        double drift = motion ? (now % 9000) / 9000.0 : 0.35;
+        double t = clock();
+        int top = y + 2;
+        Shapes.cutAcross(c, x - 5, top, w + 10, 69, 14, Shapes.TR | Shapes.BL, Theme.HERO, Theme.HERO_2);
+        c.clip(x - 5, top, x + w + 5, top + 69);
+        c.glow(x + w * 0.55 + Math.sin(t / 1300) * w * 0.3, top + 60, 200, 110, 0, tint(Theme.ACCENT_2, 0x80));
+        c.glow(x + w * 0.35 + Math.cos(t / 1800) * w * 0.3, top, 180, 100, 0, tint(Theme.ACCENT, 0x90));
         for (int i = 0; i < 3; i++) {
-            double at = x - 40 + ((drift + i / 3.0) % 1) * (w + 80);
-            c.streak(at, y + 37, 120, 9 - i * 2, (0x22 << 24) | (Theme.ACCENT & 0xFFFFFF));
-            c.streak(at + 13, y + 37, 90, 1.5, (0x55 << 24) | (Theme.ACCENT & 0xFFFFFF));
+            double at = x - 60 + ((t / 5000 + i / 3.0) % 1) * (w + 120);
+            c.glow(at, top + 34, 150, 14 - i * 3, -38, tint(Theme.ACCENT_2, 0x90));
+            c.glow(at + 17, top + 34, 110, 3, -38, 0xC0FFFFFF);
         }
         c.unclip();
-        c.image("ball", x + 10, y + 9, 30, 0xFF);
-        c.title("Static", x + 48, y + 13, Theme.WHITE);
-        c.text("Quick settings", x + 48, y + 27, 0xB3FFFFFF);
+        c.glow(x + 25, top + 22, 70, 70, 0, tint(Theme.ACCENT_2, (int) (0x80 + 0x40 * Math.sin(t / 600))));
+        c.image("ball", x + 10, top + 7, 30, 0xFF);
+        c.wave("Static", x + 48, top + 11, Theme.WHITE, Theme.ACCENT_2, t / 450);
+        c.text("Quick settings", x + 48, top + 27, 0xC0FFFFFF);
 
         String[] ids = {"fps", "ping", "time"};
         String[] names = {"FPS", "Ping", "Time"};
         int each = (w - 20) / 3;
         for (int i = 0; i < 3; i++) {
             int tx = x + 12 + i * each;
-            c.title(Shapes.fit(c, host.info(ids[i]), each - 8), tx, y + 45, Theme.WHITE);
-            c.text(names[i], tx, y + 60, 0x99FFFFFF);
+            c.title(Shapes.fit(c, host.info(ids[i]), each * 2 / 3 - 4), tx, top + 43, Theme.WHITE);
+            c.text(names[i], tx, top + 57, 0xA0FFFFFF);
         }
     }
 
@@ -465,10 +536,10 @@ public final class Menu {
             picker.draw(c, host, x, y, w);
             return;
         }
-        // lights up under the finger
-        if (fingerOn(row) && (row.kind() == Row.Kind.SWITCH || row.kind() == Row.Kind.BUTTON)) {
-            Shapes.cut(c, x - 4, y + 2, w + 8, row.height() - 4, 8, Shapes.LEAN, Theme.ACCENT_PALE);
-        }
+        // every setting sits on its own card; a switched-on one is washed with colour
+        double on = row.kind() == Row.Kind.SWITCH ? glide(row.id(), host.value(row.id()) > 0 ? 1 : 0) : 0;
+        boolean touched = fingerOn(row) && (row.kind() == Row.Kind.SWITCH || row.kind() == Row.Kind.BUTTON);
+        card(c, x - 5, y + 1, w + 10, row.height() - 3, touched ? 1 : on);
         int right = 0;
         int number = 0;
         String value = "";
@@ -505,15 +576,18 @@ public final class Menu {
 
         switch (row.kind()) {
             case SWITCH -> {
-                double on = glide(row.id(), host.value(row.id()) > 0 ? 1 : 0);
-                Shapes.cut(c, x + w - 30, y + 8, 30, 14, 7, Shapes.LEAN,
-                        Shapes.mix(Theme.TRACK, Theme.ACCENT, on), Shapes.mix(Theme.TRACK, Theme.ACCENT_DEEP, on));
+                if (on > 0) {
+                    c.glow(x + w - 15, y + 15, 58, 34, 0, tint(Theme.ACCENT_2, (int) (0x80 * on)));
+                }
+                Shapes.cutAcross(c, x + w - 30, y + 8, 30, 14, 7, Shapes.LEAN,
+                        Shapes.mix(Theme.TRACK, Theme.ACCENT, on), Shapes.mix(Theme.TRACK, Theme.ACCENT_2, on));
                 Shapes.cut(c, x + w - 27 + (int) Math.round(12 * on), y + 10, 12, 10, 5, Shapes.LEAN, Theme.WHITE);
             }
             case BUTTON -> {
                 int down = fingerOn(row) ? 1 : 0;
-                Shapes.cut(c, x + w - right, y + 6 + down, right, 18, 8, Shapes.LEAN,
-                        down > 0 ? Theme.ACCENT_DEEP : Theme.ACCENT, Theme.ACCENT_DEEP);
+                Shapes.cutAcross(c, x + w - right, y + 6 + down, right, 18, 8, Shapes.LEAN,
+                        down > 0 ? Theme.ACCENT_DEEP : Theme.ACCENT, down > 0 ? Theme.ACCENT : Theme.ACCENT_2);
+                shine(c, x + w - right, y + 6 + down, right, 18, 1100);
                 Shapes.centered(c, row.unit(), x + w - right / 2, y + 12 + down, Theme.ON_ACCENT);
             }
             case INFO -> {
@@ -526,7 +600,7 @@ public final class Menu {
                 Shapes.cut(c, x, y + 28, each * row.choices().length, 14, 6, Shapes.LEAN, Theme.TRACK);
                 if (chosen >= 0) {
                     int at = x + (int) Math.round(each * glide(row.id(), chosen));
-                    Shapes.cut(c, at, y + 28, each, 14, 6, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_DEEP);
+                    Shapes.cutAcross(c, at, y + 28, each, 14, 6, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_2);
                 }
                 for (int i = 0; i < row.choices().length; i++) {
                     Shapes.centered(c, Shapes.fit(c, row.choices()[i], each - 6),
@@ -554,7 +628,7 @@ public final class Menu {
         int tw = w - 2 * (ARROW_W + ARROW_GAP);
         int knob = tx + (int) Math.round(share * (tw - 11));
         Shapes.rect(c, tx, y + 32, tw, 4, Theme.TRACK);
-        Shapes.rect(c, tx, y + 32, knob - tx + 5, 4, Theme.ACCENT);
+        Shapes.across(c, tx, y + 32, knob - tx + 5, 4, Theme.ACCENT_DEEP, Theme.ACCENT_2);
         if (locks(row)) {
             int stops = (row.max() - row.min()) / row.step();
             for (int i = 0; i <= stops; i++) {
@@ -564,6 +638,7 @@ public final class Menu {
         }
         // the knob is a leaning blade, a bit bigger while held
         int big = sliding ? 2 : 0;
+        c.glow(knob + 5.5, y + 34, 30 + 8 * big, 30 + 8 * big, 0, tint(Theme.ACCENT_2, sliding ? 0xE0 : 0x80));
         Shapes.cut(c, knob - big, y + 27 - big, 11 + 2 * big, 14 + 2 * big, 5 + big, Shapes.LEAN, Theme.WHITE);
     }
 
@@ -588,7 +663,7 @@ public final class Menu {
         int tx = x + (w - tw) / 2;
         int ty = y + (int) Math.round((1 - t) * 8);
         c.alpha(solid * t);
-        Shapes.cut(c, tx, ty, tw, 20, 7, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_DEEP);
+        Shapes.cutAcross(c, tx, ty, tw, 20, 7, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_2);
         c.text("Done", tx + 15, ty + 7, Theme.ON_ACCENT);
         c.alpha(solid);
     }

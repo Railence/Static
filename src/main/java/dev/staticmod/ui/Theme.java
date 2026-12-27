@@ -15,7 +15,8 @@ public final class Theme {
     public static final int DANGER = 0xFFFF5563;
 
     public static int PANEL_TOP, PANEL_BOTTOM, RAIL, RAISED, CARD, TEXT, MUTED, FAINT,
-            ACCENT, ACCENT_LIGHT, ACCENT_DEEP, ACCENT_PALE, ON_ACCENT, TRACK, LINE, EDGE, HERO;
+            ACCENT, ACCENT_2, ACCENT_LIGHT, ACCENT_DEEP, ACCENT_PALE, ON_ACCENT, TRACK, LINE, EDGE,
+            HERO, HERO_2, CARD_FROM, CARD_TO;
 
     static {
         apply(DEFAULT_PRIMARY, DEFAULT_SECONDARY);
@@ -30,17 +31,22 @@ public final class Theme {
         TEXT = dark ? 0xFFF4F7FF : 0xFF0B1428;
         RAISED = Shapes.mix(base, WHITE, dark ? 0.075 : 0.8);
         CARD = alpha(RAISED, 0xE0);
-        PANEL_TOP = alpha(Shapes.mix(base, WHITE, dark ? 0.04 : 0.35), 0xF5);
-        PANEL_BOTTOM = alpha(base, 0xF2);
+        PANEL_BOTTOM = alpha(Shapes.mix(base, BLACK, dark ? 0.25 : 0), 0xF4);
         RAIL = alpha(dark ? Shapes.mix(base, BLACK, 0.45) : Shapes.mix(base, WHITE, 0.6), 0xF6);
-        MUTED = Shapes.mix(TEXT, base, 0.3);
-        FAINT = Shapes.mix(TEXT, base, 0.46);
+        MUTED = Shapes.mix(TEXT, base, 0.2);
+        FAINT = Shapes.mix(TEXT, base, 0.32);
         // keep highlights visible even when both colours are nearly the same
         int accent = 0xFF000000 | secondary;
         for (int i = 0; i < 4 && Math.abs(light(accent) - light(base)) < 0.2; i++) {
             accent = Shapes.mix(accent, TEXT, 0.35);
         }
         ACCENT = accent;
+        // the other end of every gradient: the same colour leaning towards the next one round
+        float[] hsv = ColorPicker.hsv(accent);
+        ACCENT_2 = BLACK | ColorPicker.rgb((hsv[0] + 0.935f) % 1, hsv[1] * 0.95f, hsv[2] * 0.96f);
+        PANEL_TOP = alpha(Shapes.mix(base, accent, dark ? 0.2 : 0.1), 0xF6);
+        CARD_FROM = alpha(Shapes.mix(TEXT, accent, 0.45), dark ? 0x22 : 0x1C);
+        CARD_TO = alpha(TEXT, 0x08);
         ACCENT_LIGHT = Shapes.mix(accent, dark ? WHITE : BLACK, 0.16); // for small text
         ACCENT_DEEP = Shapes.mix(accent, BLACK, 0.28);
         ACCENT_PALE = Shapes.mix(base, accent, dark ? 0.24 : 0.18);
@@ -49,7 +55,8 @@ public final class Theme {
         LINE = alpha(TEXT, 0x1A);
         EDGE = alpha(Shapes.mix(accent, TEXT, 0.25), 0x66);
         // the banner stays dark in every theme, like the logo's background
-        HERO = Shapes.mix(BLACK, accent, 0.09);
+        HERO = Shapes.mix(BLACK, accent, 0.5);
+        HERO_2 = Shapes.mix(BLACK, ACCENT_2, 0.14);
     }
 
     static double light(int c) {

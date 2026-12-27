@@ -47,7 +47,7 @@ public final class HudEditor {
         Shapes.centered(c, "Drag the boxes where you want.", width / 2, y + 23, Theme.MUTED);
         Shapes.cut(c, width / 2 - 72, y + 39, 66, 18, 7, Shapes.LEAN, Theme.TRACK);
         Shapes.centered(c, "Reset", width / 2 - 39, y + 44, Theme.TEXT);
-        Shapes.cut(c, width / 2 + 6, y + 39, 66, 18, 7, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_DEEP);
+        Shapes.cutAcross(c, width / 2 + 6, y + 39, 66, 18, 7, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_2);
         Shapes.centered(c, "Done", width / 2 + 39, y + 44, Theme.ON_ACCENT);
     }
 

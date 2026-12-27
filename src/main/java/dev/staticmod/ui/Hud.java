@@ -77,11 +77,11 @@ public final class Hud {
         int text = style == 1 ? Theme.ON_ACCENT : style == 2 ? Theme.WHITE : Theme.TEXT;
         int icon = info.warn() ? Theme.WARN : style == 0 ? Theme.ACCENT : text;
         if (style == 0) {
-            Shapes.cut(c, x, y, b[2], b[3], 5, Shapes.LEAN, Theme.CARD);
+            Shapes.cutAcross(c, x, y, b[2], b[3], 5, Shapes.LEAN, Theme.CARD, Theme.CARD & 0x70FFFFFF);
             // a short blade on the left edge marks Static's boxes
             Shapes.rect(c, x, y + 5, 2, b[3] - 5, Theme.ACCENT);
         } else if (style == 1) {
-            Shapes.cut(c, x, y, b[2], b[3], 5, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_DEEP);
+            Shapes.cutAcross(c, x, y, b[2], b[3], 5, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_2);
         }
         if (info.gear() == null) {
             if (style == 2) {

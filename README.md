@@ -32,7 +32,7 @@ Minecraft 26.3 · Fabric · Client-side
 | **HUD** | FPS, coordinates, direction, clock, ping, armor and tool durability. Move them where you like. |
 | **Sound** | Master, music and weather volume. |
 | **Your style** | Menu colors, menu size, ball size and opacity, pinned favorites. |
-| **Look and feel** | Static's own font, menu sounds with their own volume, and short animations. Sounds and animations can be turned off. |
+| **Look and feel** | Moving gradients and light streaks, menu sounds with their own volume, and smooth animations. Sounds and animations can be turned off. |
 
 **Hold the ball** to take a screenshot, press a key (Esc, Toggle GUI, perspective, chat and more) or open a small pop-up with both. Turn it on in the Ball tab.
 
@@ -57,7 +57,5 @@ Static has no x-ray, reach, auto-attack or auto-clicker. Servers have their own 
 ---
 
 <div align="center">
-<sub>The menu font is <a href="src/main/resources/assets/static/font/LICENSE.txt">Chakra Petch</a> (SIL Open Font License).</sub>
-<br>
 <sub>Static is not an official Minecraft product and is not affiliated with Mojang or Microsoft.</sub>
 </div>
