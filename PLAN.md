@@ -89,3 +89,11 @@ Note: on servers, the server limits render and simulation distance.
 - Next: test 0.9.1, then 0.8.0 ball settings. Other launchers after 1.0.0.
 - Later idea: a Horizon PE (Rust) version.
 - User: beginner; simple English, one question at a time.
+
+## 9. Version 1.4.0: the big UI update (27 Dec, in progress)
+Source: the user pasted a design brief (dark blue/white/black, premium, smooth, UI sounds, light on FPS).
+Design: shapes from the logo (cut corners, 45 degree slants, streaks), Chakra Petch font (TTF, OFL),
+own synthesized sounds with on/off + volume, short time-based animations with an off switch,
+rail on the left, hairline rows instead of cards, no blur. Keep: menu size slider, locking sliders with
+dots and arrows, Minecraft setting names, colour picker, everything that already works.
+Horizon cannot run Fabric Java mods, so it is not a target.
