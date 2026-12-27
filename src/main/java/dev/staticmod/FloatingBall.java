@@ -1,133 +1,212 @@
 package dev.staticmod;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Properties;
-import net.fabricmc.loader.api.FabricLoader;
+import dev.staticmod.ui.Hold;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 /** The draggable ball. Its place is stored as a share (0 to 1) of the screen. */
 class FloatingBall {
     enum Release { NOT_OURS, DRAGGED, TAP }
 
-    private static final int SIZE = 30;
+    /** Small, Normal, Large, Huge; tools/make_logo.py makes a picture for each. */
+    private static final int[] SIZES = {24, 30, 36, 44};
     /** Extra touch area around the ball, on every side. */
     private static final int TOUCH_PADDING = 10;
-    private static final int DRAG_START = 4;
-    private final Path file = FabricLoader.getInstance().getConfigDir().resolve("static.properties");
+    /** A finger that stays this close to where it landed was tapping, not dragging. */
+    private static final int TAP_SLOP = 6;
+    /** One picture per size and GUI scale, made once so drawing creates nothing. */
+    private static final Identifier[][] PICTURES = new Identifier[SIZES.length][4];
+
+    static {
+        for (int i = 0; i < SIZES.length; i++) {
+            for (int scale = 1; scale <= 4; scale++) {
+                PICTURES[i][scale - 1] = Identifier.fromNamespaceAndPath("static",
+                        "textures/gui/ball_" + SIZES[i] * scale + ".png");
+            }
+        }
+    }
 
     private double shareX = 0.0;
     private double shareY = 0.4;
     private boolean held;
-    private boolean moved;
+    private final Hold hold = new Hold();
     private double startX;
     private double startY;
     private double offsetX;
     private double offsetY;
+    private double startShareX;
+    private double startShareY;
 
     FloatingBall() {
-        if (Files.exists(file)) {
-            try (Reader reader = Files.newBufferedReader(file)) {
-                Properties p = new Properties();
-                p.load(reader);
-                shareX = clamp(Double.parseDouble(p.getProperty("ballX", "0")), 1);
-                shareY = clamp(Double.parseDouble(p.getProperty("ballY", "0.4")), 1);
-            } catch (IOException | IllegalArgumentException e) {
-                System.err.println("[Static] Could not read settings: " + e.getMessage());
-            }
-        }
+        shareX = clamp(Settings.INSTANCE.get("ballX", 0.0), 1);
+        shareY = clamp(Settings.INSTANCE.get("ballY", 0.4), 1);
     }
 
     private static double clamp(double value, double max) {
         return Math.max(0, Math.min(value, max));
     }
 
+    private static int sizeIndex() {
+        int index = (int) Settings.INSTANCE.get("ball.size", 1);
+        return Math.max(0, Math.min(index, SIZES.length - 1));
+    }
+
+    private static int size() {
+        return SIZES[sizeIndex()];
+    }
+
+    private static boolean is(String key) {
+        return Settings.INSTANCE.get(key, 0) > 0;
+    }
+
+    void resetPosition() {
+        shareX = 0.0;
+        shareY = 0.4;
+        save();
+    }
+
     private int x(int width) {
-        return (int) Math.round(shareX * (width - SIZE));
+        return (int) Math.round(shareX * (width - size()));
     }
 
     private int y(int height) {
-        return (int) Math.round(shareY * (height - SIZE));
+        return (int) Math.round(shareY * (height - size()));
     }
 
     /** faded is used while playing, so the ball does not block the view. */
     void draw(GuiGraphicsExtractor graphics, int width, int height, boolean faded) {
-        int x = x(width);
-        int y = y(height);
-        boolean active = held || fingerId != -1;
-        int alpha = faded && !active ? 0xA0000000 : 0xF0000000;
-        // thin blue ring, dark centre, white dot
-        Draw.circle(graphics, x, y, SIZE, alpha | 0x3D8BFF, alpha | 0x2A63E8);
-        Draw.circle(graphics, x + 2, y + 2, SIZE - 4, alpha | 0x0E1628, alpha | 0x0E1628);
-        int dot = active ? 14 : 10;
-        Draw.circle(graphics, x + (SIZE - dot) / 2, y + (SIZE - dot) / 2, dot, alpha | 0xFFFFFF, alpha | 0xD6E4FF);
+        if (faded && is("ball.hide")) {
+            return;
+        }
+        int opacity = held || touched ? 100
+                : (int) Settings.INSTANCE.get(faded ? "ball.opacity" : "ball.menuOpacity", faded ? 65 : 100);
+        int scale = Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
+        int index = sizeIndex();
+        int size = SIZES[index];
+        int picture = size * Math.min(scale, 4);
+        int pixels = size * scale;
+        // placed in real screen pixels, so it glides instead of stepping by GUI pixels
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(1f / scale);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, PICTURES[index][Math.min(scale, 4) - 1],
+                (int) Math.round(shareX * (width - size) * scale),
+                (int) Math.round(shareY * (height - size) * scale),
+                0, 0, pixels, pixels, picture, picture, picture, picture, (opacity * 255 / 100) << 24 | 0xFFFFFF);
+        graphics.pose().popMatrix();
+        double progress = holdProgress();
+        if (progress > 0) {
+            int left = x(width);
+            int below = y(height) + size + 2;
+            int top = below + 3 <= height ? below : y(height) - 5;
+            graphics.fill(left, top, left + size, top + 3, 0x90000000);
+            graphics.fill(left, top, left + (int) Math.round(size * progress), top + 3, 0xFFFFFFFF);
+        }
     }
 
-    private long fingerId = -1;
-    private float keptYaw;
-    private float keptPitch;
+    private boolean touched;
 
-    private boolean onBall(double px, double py, int width, int height) {
+    boolean onBall(double px, double py, int width, int height) {
+        if (is("ball.hide")) {
+            return false;
+        }
         double insideX = px - x(width);
         double insideY = py - y(height);
         return insideX >= -TOUCH_PADDING && insideY >= -TOUCH_PADDING
-                && insideX < SIZE + TOUCH_PADDING && insideY < SIZE + TOUCH_PADDING;
+                && insideX < size() + TOUCH_PADDING && insideY < size() + TOUCH_PADDING;
     }
 
-    /** Called every frame while playing. Returns true when the ball was tapped. */
-    boolean playFrame(Minecraft client, int width, int height) {
-        if (client.player == null) {
-            return false;
-        }
-        Touch.Finger finger = Touch.find(fingerId, f -> onBall(f.x() * width, f.y() * height, width, height));
-        if (finger == null) {
-            if (fingerId == -1) {
-                return false;
-            }
-            fingerId = -1;
-            if (!moved) {
-                return true;
-            }
-            save();
-            return false;
-        }
-        double px = finger.x() * width;
-        double py = finger.y() * height;
-        if (fingerId == -1) {
-            fingerId = finger.id();
-            moved = false;
-            startX = px;
-            startY = py;
-            offsetX = px - x(width);
-            offsetY = py - y(height);
-            keptYaw = client.player.getYRot();
-            keptPitch = client.player.getXRot();
-        }
+    /** A finger landed on the ball while playing. */
+    void grab(double px, double py, int width, int height) {
+        touched = true;
+        hold.start(System.currentTimeMillis());
+        startX = px;
+        startY = py;
+        startShareX = shareX;
+        startShareY = shareY;
+        offsetX = px - x(width);
+        offsetY = py - y(height);
+    }
+
+    void dragTo(double px, double py, int width, int height) {
         move(px, py, width, height);
-        // hold the camera still while the finger is on the ball
-        client.player.setYRot(keptYaw);
-        client.player.setXRot(keptPitch);
+    }
+
+    /** The finger left the ball. Returns true if it was a tap. */
+    boolean letGo() {
+        touched = false;
+        if (hold.fired()) {
+            return false; // the hold already did its job
+        }
+        if (!hold.hasMoved()) {
+            putBack();
+            return true;
+        }
+        save();
         return false;
     }
 
     void stopTouch() {
-        fingerId = -1;
+        touched = false;
     }
 
+    /** The ball follows from the very first movement. */
     private void move(double px, double py, int width, int height) {
-        if (Math.abs(px - startX) > DRAG_START || Math.abs(py - startY) > DRAG_START) {
-            moved = true;
+        if (hold.fired()) {
+            return;
         }
-        if (moved) {
-            shareX = clamp((px - offsetX) / Math.max(1, width - SIZE), 1);
-            shareY = clamp((py - offsetY) / Math.max(1, height - SIZE), 1);
+        if (Math.abs(px - startX) > TAP_SLOP || Math.abs(py - startY) > TAP_SLOP) {
+            hold.moved();
         }
+        if (!is("ball.lock")) {
+            shareX = clamp((px - offsetX) / Math.max(1, width - size()), 1);
+            shareY = clamp((py - offsetY) / Math.max(1, height - size()), 1);
+        }
+    }
+
+    /** A tap must not nudge the ball. */
+    private void putBack() {
+        shareX = startShareX;
+        shareY = startShareY;
+    }
+
+    private static long holdMillis() {
+        return 100L * Math.max(5, Math.min(50, (int) Settings.INSTANCE.get("ball.holdTime", 10)));
+    }
+
+    /** True once, when a finger has rested on the ball long enough and an action is chosen. */
+    boolean holdDue() {
+        if (!(held || touched) || !is("ball.hold") || !hold.due(System.currentTimeMillis(), holdMillis())) {
+            return false;
+        }
+        putBack();
+        return true;
+    }
+
+    /** How full the bar under the ball is, 0 to 1. */
+    double holdProgress() {
+        return (held || touched) && is("ball.hold")
+                ? hold.progress(System.currentTimeMillis(), holdMillis()) : 0;
+    }
+
+    /** The screen under a press went away, so its release will never come. */
+    void cancelPress() {
+        held = false;
+    }
+
+    int left(int width) {
+        return x(width);
+    }
+
+    int top(int height) {
+        return y(height);
+    }
+
+    static int diameter() {
+        return size();
     }
 
     boolean press(MouseButtonEvent event, int width, int height) {
@@ -138,13 +217,15 @@ class FloatingBall {
         double insideX = event.x() - x(width);
         double insideY = event.y() - y(height);
         if (insideX < -TOUCH_PADDING || insideY < -TOUCH_PADDING
-                || insideX >= SIZE + TOUCH_PADDING || insideY >= SIZE + TOUCH_PADDING) {
+                || insideX >= size() + TOUCH_PADDING || insideY >= size() + TOUCH_PADDING) {
             return false;
         }
         held = true;
-        moved = false;
+        hold.start(System.currentTimeMillis());
         startX = event.x();
         startY = event.y();
+        startShareX = shareX;
+        startShareY = shareY;
         offsetX = insideX;
         offsetY = insideY;
         return true;
@@ -163,7 +244,11 @@ class FloatingBall {
             return Release.NOT_OURS;
         }
         held = false;
-        if (!moved) {
+        if (hold.fired()) {
+            return Release.DRAGGED;
+        }
+        if (!hold.hasMoved()) {
+            putBack();
             return Release.TAP;
         }
         save();
@@ -171,13 +256,11 @@ class FloatingBall {
     }
 
     private void save() {
-        Properties p = new Properties();
-        p.setProperty("ballX", Double.toString(shareX));
-        p.setProperty("ballY", Double.toString(shareY));
-        try (Writer writer = Files.newBufferedWriter(file)) {
-            p.store(writer, "Static settings");
-        } catch (IOException e) {
-            System.err.println("[Static] Could not save settings: " + e.getMessage());
+        if (is("ball.snap")) {
+            shareX = shareX < 0.5 ? 0 : 1;
         }
+        Settings.INSTANCE.set("ballX", shareX);
+        Settings.INSTANCE.set("ballY", shareY);
+        Settings.INSTANCE.save();
     }
 }

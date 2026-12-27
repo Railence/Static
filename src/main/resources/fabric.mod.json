@@ -2,12 +2,14 @@
   "schemaVersion": 1,
   "id": "static",
   "version": "${version}",
+  "icon": "assets/static/icon.png",
   "name": "Static",
   "description": "A floating ball menu for mobile players. Uses touchcontroller finger input from the launcher.",
   "environment": "client",
   "entrypoints": {
     "client": ["dev.staticmod.StaticClient"]
   },
+  "mixins": ["static.mixins.json"],
   "depends": {
     "fabricloader": ">=0.19.5",
     "minecraft": "~26.3",
