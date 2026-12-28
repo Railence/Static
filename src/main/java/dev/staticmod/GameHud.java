@@ -82,15 +82,19 @@ final class GameHud {
                 for (EquipmentSlot slot : ARMOR) {
                     ItemStack piece = player.getItemBySlot(slot);
                     if (piece.isDamageableItem()) {
-                        worn.add(new Hud.Gear(piece, left(piece), ""));
+                        worn.add(new Hud.Gear(piece, left(piece), uses(piece)));
                     }
                 }
                 return worn.isEmpty() ? null : Hud.Info.gear(worn.toArray(Hud.Gear[]::new));
             default:
                 ItemStack held = player.getMainHandItem();
                 return held.isDamageableItem() ? Hud.Info.gear(new Hud.Gear(held, left(held),
-                        Integer.toString(held.getMaxDamage() - held.getDamageValue()))) : null;
+                        uses(held))) : null;
         }
+    }
+
+    private static String uses(ItemStack stack) {
+        return Integer.toString(stack.getMaxDamage() - stack.getDamageValue());
     }
 
     private static double left(ItemStack stack) {

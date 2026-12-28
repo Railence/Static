@@ -415,7 +415,7 @@ public class Preview {
             Screen hud = new Screen(585, 270, 2);
             Hud.draw(hud, look, new Hud.Info[] {Hud.Info.text("60 FPS"), Hud.Info.text("120  64  -30"),
                     Hud.Info.text("North"), Hud.Info.text("20:15"), Hud.Info.text("42 ms"),
-                    Hud.Info.gear(new Hud.Gear(null, 1, ""), new Hud.Gear(null, 0.4, ""), new Hud.Gear(null, 0.1, "")),
+                    Hud.Info.gear(new Hud.Gear(null, 1, "363"), new Hud.Gear(null, 0.4, "198"), new Hud.Gear(null, 0.1, "23")),
                     Hud.Info.gear(new Hud.Gear(null, 0.6, "120"))}, 585, 270);
             save(hud, "out/585-hud" + style);
         }
