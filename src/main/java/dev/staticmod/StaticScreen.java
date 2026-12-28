@@ -2,6 +2,7 @@ package dev.staticmod;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.staticmod.ui.Menu;
+import dev.staticmod.ui.Shortcuts;
 import dev.staticmod.ui.Theme;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -94,6 +95,8 @@ class StaticScreen extends Screen implements Menu.Host {
     public String info(String id) {
         return switch (id) {
             case "ball.key" -> KeyActions.label(minecraft);
+            case "slot.1", "slot.2", "slot.3", "slot.4", "slot.5", "slot.6", "slot.7", "slot.8" ->
+                    Shortcuts.about(Settings.INSTANCE, id.charAt(5) - '1');
             case "version" -> FabricLoader.getInstance().getModContainer("static")
                     .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("?");
             case "fps" -> Integer.toString(minecraft.getFps());
@@ -105,7 +108,11 @@ class StaticScreen extends Screen implements Menu.Host {
 
     @Override
     public void press(String id) {
-        if (id.equals("edit_hud")) {
+        if (id.startsWith("slot.")) {
+            minecraft.gui.setScreen(new ShortcutEditScreen(this, id.charAt(5) - '1'));
+        } else if (id.equals("short_list")) {
+            minecraft.gui.setScreen(new ShortcutScreen(this));
+        } else if (id.equals("edit_hud") || id.equals("short_move")) {
             minecraft.gui.setScreen(new HudEditScreen(this));
         } else if (id.equals("ball_reset")) {
             StaticClient.ball.resetPosition();

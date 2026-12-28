@@ -14,6 +14,12 @@ public final class PlayTouch {
     private final Set<Long> known = new HashSet<>();
     private long ballFinger = -1;
     private long lookFinger = -1;
+    /** A finger resting on a shortcut button, and where it was last. */
+    private long buttonFinger = -1;
+    private int button;
+    private int fired = -1;
+    private double buttonX;
+    private double buttonY;
     private final TapGestures gestures = new TapGestures();
     private double lastX;
     private double lastY;
@@ -37,6 +43,18 @@ public final class PlayTouch {
         return result;
     }
 
+    /** The shortcut button that was just tapped, or -1. */
+    int takeButton() {
+        int result = fired;
+        fired = -1;
+        return result;
+    }
+
+    private void dropButton() {
+        buttonFinger = -1;
+        GameHud.pressed = -1;
+    }
+
     /** Whole pixels of looking since the last frame. The rest is kept for later. */
     public double takeMoveX() {
         double whole = (long) moveX;
@@ -58,6 +76,7 @@ public final class PlayTouch {
             ball.stopTouch();
             ballFinger = -1;
             lookFinger = -1;
+            dropButton();
             return;
         }
         LookSpeed.measure(client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight(),
@@ -81,6 +100,7 @@ public final class PlayTouch {
             ballFinger = -1;
             lookFinger = -1;
             gestures.cancel();
+            dropButton();
             moveX = 0;
             moveY = 0;
             ball.stopTouch();
@@ -98,6 +118,13 @@ public final class PlayTouch {
             lookFinger = -1;
             gestures.up(client);
         }
+        if (buttonFinger != -1 && !present.contains(buttonFinger)) {
+            // sliding off the button before lifting cancels it
+            if (GameHud.buttonAt(buttonX, buttonY) == button) {
+                fired = button;
+            }
+            dropButton();
+        }
 
         for (Touch.Finger finger : fingers) {
             double px = finger.x() * width;
@@ -107,6 +134,10 @@ public final class PlayTouch {
                 if (ballFinger == -1 && ball.onBall(px, py, width, height)) {
                     ballFinger = finger.serial();
                     ball.grab(px, py, width, height);
+                } else if (buttonFinger == -1 && GameHud.buttonAt(px, py) >= 0) {
+                    buttonFinger = finger.serial();
+                    button = GameHud.buttonAt(px, py);
+                    GameHud.pressed = button;
                 } else if (!Touch.droidBridge) {
                     // other launchers still handle tapping and looking themselves
                     continue;
@@ -123,6 +154,9 @@ public final class PlayTouch {
             }
             if (finger.serial() == ballFinger) {
                 ball.dragTo(px, py, width, height);
+            } else if (finger.serial() == buttonFinger) {
+                buttonX = px;
+                buttonY = py;
             } else if (finger.serial() == lookFinger) {
                 look(finger.x() - lastX, finger.y() - lastY);
                 lastX = finger.x();

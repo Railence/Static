@@ -107,3 +107,8 @@ Horizon cannot run Fabric Java mods, so it is not a target.
 ## 1.5.0 HUD editor
 - Six styles (default Tile; setting key is now hud.look), per box: size 50-200, style, colour (incl. rainbow), show/hide; armor list/row and uses/percent/none.
 - Editor: tap a box for its panel, drag to move, snap Off/Lines/Fine Grid/Big Grid, Use For All, Reset All (asks twice).
+
+## 1.6.0 Shortcuts
+- 8 slots (ui/Shortcuts.java): send message/command, type in chat, press key; {coords} {x} {y} {z}; 1 s between sends; never repeats.
+- Ball pop-up has a Shortcuts button (ShortcutScreen); new Shortcuts tab; ShortcutEditScreen uses vanilla widgets.
+- Screen buttons are HUD boxes s1..s8 (HUD editor places/styles them); PlayTouch gives them their own finger.

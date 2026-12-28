@@ -11,6 +11,13 @@ public final class HudEditor {
         void set(String key, double value);
 
         void save();
+
+        default String text(String key, String fallback) {
+            return fallback;
+        }
+
+        default void setText(String key, String value) {
+        }
     }
 
     private static final String[] SNAPS = {"Off", "Lines", "Fine Grid", "Big Grid"};
@@ -66,11 +73,16 @@ public final class HudEditor {
         }
 
         for (int i = 0; i < Hud.KEYS.length; i++) {
-            boxes[i] = Hud.box(c, store, i, Hud.SAMPLES[i], width, height);
+            if (!Hud.exists(store, i)) {
+                boxes[i] = new int[] {-1000, -1000, 0, 0};
+                continue;
+            }
+            Hud.Info sample = Hud.sample(store, i);
+            boxes[i] = Hud.box(c, store, i, sample, width, height);
             int[] b = boxes[i];
             // boxes that are switched off show faded
             c.alpha(on(i) ? 1 : 0.55);
-            Hud.item(c, store, i, Hud.SAMPLES[i], b);
+            Hud.item(c, store, i, sample, b);
             c.alpha(1);
             if (selected == i) {
                 Shapes.cutEdge(c, b[0] - 3, b[1] - 3, b[2] + 6, b[3] + 6, 6, Shapes.LEAN, Theme.WHITE);
@@ -149,7 +161,7 @@ public final class HudEditor {
         int[] at = place(i, h);
         int x = at[0];
         int y = at[1];
-        frame(c, x, y, h, Hud.NAMES[i]);
+        frame(c, x, y, h, Hud.title(store, i));
 
         stepper(c, "Size", (int) Math.round(Hud.size(store, i) * 100) + "%", "size", x, y + 21);
         int look = (int) store.get(Hud.LOOK[i], -1);
@@ -366,12 +378,15 @@ public final class HudEditor {
                         ((int) store.get(Hud.NUMBERS[i], 0) + 1) % NUMBER_NAMES.length);
                 case "on" -> store.set(Hud.ON[i], on(i) ? 0 : 1);
                 case "all" -> {
-                    double size = store.get(Hud.SIZE[i], 100);
+                    double size = Math.round(Hud.size(store, i) * 100);
                     double color = store.get(Hud.COLOR[i], 0);
                     store.set("hud.look", Hud.style(store, i));
                     for (int k = 0; k < Hud.KEYS.length; k++) {
                         store.set(Hud.LOOK[k], -1);
-                        store.set(Hud.SIZE[k], size);
+                        // buttons and info boxes keep sizes of their own
+                        if (k >= Hud.FIRST_SHORTCUT == i >= Hud.FIRST_SHORTCUT) {
+                            store.set(Hud.SIZE[k], size);
+                        }
                         store.set(Hud.COLOR[k], color);
                     }
                 }
@@ -387,7 +402,7 @@ public final class HudEditor {
     private void reset(int i) {
         store.set(Hud.X[i], Hud.START[i][0]);
         store.set(Hud.Y[i], Hud.START[i][1]);
-        store.set(Hud.SIZE[i], 100);
+        store.set(Hud.SIZE[i], Hud.normalSize(i));
         store.set(Hud.LOOK[i], -1);
         store.set(Hud.COLOR[i], 0);
         store.set(Hud.ROW[i], 0);

@@ -61,6 +61,10 @@ public class StaticClient implements ClientModInitializer {
             if (controls.takeTap() && client.gui.screen() == null) {
                 openMenu(client, null);
             }
+            int button = controls.takeButton();
+            if (button >= 0 && client.gui.screen() == null) {
+                ShortcutActions.run(client, button);
+            }
             while (openKey.consumeClick()) {
                 if (client.gui.screen() == null) {
                     openMenu(client, null);
@@ -84,7 +88,8 @@ public class StaticClient implements ClientModInitializer {
         // Floating ball on every menu screen
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof StaticScreen || screen instanceof HudEditScreen
-                    || screen instanceof BallMenuScreen) {
+                    || screen instanceof BallMenuScreen || screen instanceof ShortcutScreen
+                    || screen instanceof ShortcutEditScreen) {
                 return;
             }
             ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> {
@@ -142,7 +147,7 @@ public class StaticClient implements ClientModInitializer {
         Sounds.play(client, failed ? "error" : "notify");
     }
 
-    private static void say(String text) {
+    static void say(String text) {
         notice = text;
         noticeFrom = System.currentTimeMillis();
         noticeUntil = noticeFrom + NOTICE_MS;

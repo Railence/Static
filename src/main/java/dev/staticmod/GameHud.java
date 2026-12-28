@@ -1,6 +1,9 @@
 package dev.staticmod;
 
 import dev.staticmod.ui.Hud;
+import dev.staticmod.ui.Shapes;
+import dev.staticmod.ui.Shortcuts;
+import dev.staticmod.ui.Theme;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +24,11 @@ final class GameHud {
     private static final Hud.Info[] INFOS = new Hud.Info[Hud.KEYS.length];
     private static long next;
     private static boolean any;
+    /** Where each box was drawn last, and when. */
+    private static final int[][] BOXES = new int[Hud.KEYS.length][];
+    private static long drawn;
+    /** Extra touch area around a shortcut button. */
+    private static final int REACH = 3;
 
     private GameHud() {
     }
@@ -36,14 +44,46 @@ final class GameHud {
             next = now + REFRESH_MS;
             any = false;
             for (int i = 0; i < Hud.KEYS.length; i++) {
-                INFOS[i] = Settings.INSTANCE.get("hud." + Hud.KEYS[i] + ".on", 0) > 0
-                        ? info(client, player, Hud.KEYS[i]) : null;
+                INFOS[i] = Settings.INSTANCE.get("hud." + Hud.KEYS[i] + ".on", 0) <= 0 ? null
+                        : i >= Hud.FIRST_SHORTCUT ? button(i - Hud.FIRST_SHORTCUT)
+                        : info(client, player, Hud.KEYS[i]);
                 any |= INFOS[i] != null;
             }
         }
         if (any) {
-            Hud.draw(new McCanvas(graphics), Settings.INSTANCE, INFOS, graphics.guiWidth(), graphics.guiHeight());
+            McCanvas canvas = new McCanvas(graphics);
+            Hud.draw(canvas, Settings.INSTANCE, INFOS, graphics.guiWidth(), graphics.guiHeight(), BOXES);
+            drawn = now;
+            int[] held = pressed < 0 ? null : BOXES[Hud.FIRST_SHORTCUT + pressed];
+            if (held != null) {
+                Shapes.cutEdge(canvas, held[0] - 2, held[1] - 2, held[2] + 4, held[3] + 4, 6, Shapes.LEAN,
+                        Theme.WHITE);
+            }
         }
+    }
+
+    /** The shortcut under the finger, drawn with a white edge; -1 for none. */
+    static int pressed = -1;
+
+    /** Which shortcut button is at this place of the screen, or -1. */
+    static int buttonAt(double px, double py) {
+        // nothing is there while the HUD is hidden
+        if (System.currentTimeMillis() - drawn > 500) {
+            return -1;
+        }
+        for (int i = Hud.FIRST_SHORTCUT; i < Hud.KEYS.length; i++) {
+            int[] b = BOXES[i];
+            if (b != null && px >= b[0] - REACH && px < b[0] + b[2] + REACH
+                    && py >= b[1] - REACH && py < b[1] + b[3] + REACH) {
+                return i - Hud.FIRST_SHORTCUT;
+            }
+        }
+        return -1;
+    }
+
+    private static Hud.Info button(int slot) {
+        return Shortcuts.type(Settings.INSTANCE, slot) == Shortcuts.EMPTY ? null
+                : Hud.Info.text(Shortcuts.name(Settings.INSTANCE, slot));
     }
 
     static String time() {

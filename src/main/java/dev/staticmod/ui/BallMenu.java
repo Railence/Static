@@ -4,13 +4,17 @@ package dev.staticmod.ui;
 public record BallMenu(int x, int y, boolean rightOfBall) {
     public static final int W = 136;
     private static final int ROW = 32;
-    public static final int H = 2 * ROW;
+    public static final int H = 3 * ROW;
     private static final String[] CAMERA = {
         "..####.....", "###########", "#...###...#", "#..#...#..#",
         "#..#...#..#", "#...###...#", "###########"};
     private static final String[] KEYBOARD = {
         "###########", "#.........#", "#.#.#.#.#.#", "#.........#",
         "#.#.#.#.#.#", "#.........#", "#..#####..#", "###########"};
+
+    private static final String[] LIST = {
+        "##.########", "##.########", "...........", "##.########", "##.########", "...........",
+        "##.########", "##.########"};
 
     /** Beside the ball, on the side that has room. */
     public static BallMenu beside(int ballX, int ballY, int size, int width, int height) {
@@ -20,7 +24,7 @@ public record BallMenu(int x, int y, boolean rightOfBall) {
         return new BallMenu(Math.max(2, Math.min(x, width - W - 2)), Math.max(2, Math.min(y, height - H - 2)), right);
     }
 
-    /** 0 Screenshot, 1 Keybind, -1 outside. */
+    /** 0 Screenshot, 1 Keybind, 2 Shortcuts, -1 outside. */
     public int hit(double px, double py) {
         if (px < x || px >= x + W || py < y || py >= y + H) {
             return -1;
@@ -33,7 +37,7 @@ public record BallMenu(int x, int y, boolean rightOfBall) {
      * moving is the time the light has been playing over them, or -1 with animations off.
      */
     public void draw(Canvas c, String key, int pressed, double open, long moving) {
-        String[] names = {"Screenshot", "Press " + key};
+        String[] names = {"Screenshot", "Press " + key, "Shortcuts"};
         for (int i = 0; i < names.length; i++) {
             double t = Math.max(0, Math.min(1, open * 1.35 - i * 0.35));
             double ease = 1 - (1 - t) * (1 - t) * (1 - t);
@@ -60,7 +64,7 @@ public record BallMenu(int x, int y, boolean rightOfBall) {
             Shapes.cutEdge(c, left, top, W, h, 10, Shapes.LEAN, on ? 0xFFFFFFFF : 0x90FFFFFF);
             // the icon sits in its own darker slanted tile
             Shapes.cut(c, left + 5, top + 5, 21, h - 10, 6, Shapes.LEAN, 0x66000000);
-            String[] icon = i == 0 ? CAMERA : KEYBOARD;
+            String[] icon = i == 0 ? CAMERA : i == 1 ? KEYBOARD : LIST;
             Shapes.icon(c, icon, left + 10, top + (h - icon.length) / 2, Theme.WHITE);
             c.text(Shapes.fit(c, names[i], W - 40), left + 33, top + 10, Theme.WHITE);
         }

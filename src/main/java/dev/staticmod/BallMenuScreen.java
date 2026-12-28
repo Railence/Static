@@ -93,7 +93,9 @@ class BallMenuScreen extends Screen {
         if (chosen != PopupTaps.IGNORE) {
             Sounds.play(minecraft, chosen >= 0 ? "tap" : "close");
             onClose();
-            if (chosen >= 0) {
+            if (chosen == 2) {
+                minecraft.gui.setScreen(new ShortcutScreen(parent));
+            } else if (chosen >= 0) {
                 StaticClient.run(minecraft, chosen + 1);
             }
         }

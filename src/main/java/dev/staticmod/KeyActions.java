@@ -60,10 +60,18 @@ final class KeyActions {
         return name(ids(client).get(chosen(client)));
     }
 
-    /** Presses the chosen key once. Returns a message if it could not, otherwise null. */
+    /** The ids behind labels(), in the same order. */
+    static List<String> allIds(Minecraft client) {
+        return ids(client);
+    }
+
+    /** Presses the ball's chosen key once. Returns a message if it could not, otherwise null. */
     static String press(Minecraft client) {
+        return press(client, ids(client).get(chosen(client)));
+    }
+
+    static String press(Minecraft client, String id) {
         Options o = client.options;
-        String id = ids(client).get(chosen(client));
         Screen screen = client.gui.screen();
         if (id.equals("esc")) {
             if (screen == null) {

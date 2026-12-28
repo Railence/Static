@@ -1,6 +1,7 @@
 package dev.staticmod;
 
 import dev.staticmod.ui.HudEditor;
+import dev.staticmod.ui.Shortcuts;
 import dev.staticmod.ui.Theme;
 import java.io.IOException;
 import java.io.Reader;
@@ -31,6 +32,7 @@ final class Settings implements HudEditor.Store {
         }
         newLook();
         applyColors();
+        Shortcuts.addExamples(this);
     }
 
     /** 1.4.0 turned the menu dark. Colours that were only the old defaults follow along. */
@@ -88,11 +90,13 @@ final class Settings implements HudEditor.Store {
         numbers.remove(key);
     }
 
-    String text(String key, String fallback) {
+    @Override
+    public String text(String key, String fallback) {
         return properties.getProperty(key, fallback);
     }
 
-    void setText(String key, String value) {
+    @Override
+    public void setText(String key, String value) {
         properties.setProperty(key, value);
         numbers.remove(key);
     }

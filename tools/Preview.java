@@ -14,6 +14,9 @@ public class Preview {
         public double get(String k, double f) { return map.getOrDefault(k, f); }
         public void set(String k, double v) { map.put(k, v); }
         public void save() {}
+        final Map<String, String> words = new HashMap<>();
+        public String text(String k, String f) { return words.getOrDefault(k, f); }
+        public void setText(String k, String v) { words.put(k, v); }
     }
 
     static BufferedImage atlas;
@@ -306,6 +309,58 @@ public class Preview {
                     new Hud.Gear(null, 0.1, "23")),
             Hud.Info.gear(new Hud.Gear(null, 0.6, "937"))};
 
+    private static void shortcutTests() throws Exception {
+        Memory store = new Memory();
+        Shortcuts.addExamples(store);
+        check(Shortcuts.type(store, 0) == Shortcuts.SEND && Shortcuts.type(store, 3) == Shortcuts.EMPTY,
+                "three ready-made shortcuts");
+        store.set("short.1.type", 0);
+        Shortcuts.addExamples(store);
+        check(Shortcuts.type(store, 0) == Shortcuts.EMPTY, "a removed example stays removed");
+        store.set("short.1.type", 1);
+        check(Shortcuts.expand("at {coords} y={y}", 1, 64, -3).equals("at 1 64 -3 y=64"), "coords are filled in");
+        check(Shortcuts.expand("a".repeat(250) + "{coords}", 100, 64, -100).length() == 256, "long messages are cut");
+        store.set("short.4.type", Shortcuts.KEY);
+        store.setText("short.4.keylabel", "Jump");
+        check(Shortcuts.name(store, 3).equals("Jump"), "a key shortcut is named after its key");
+
+        for (int[] size : new int[][] {{585, 270, 2}, {320, 180, 3}}) {
+            ShortcutGrid grid = ShortcutGrid.centred(size[0], size[1]);
+            check(grid.x() >= 0 && grid.y() >= 0 && grid.y() + grid.h() <= size[1], "list fits at " + size[0]);
+            check(grid.hit(grid.x() + 20, grid.y() + 40) == 0 && grid.hit(grid.x() + grid.w() - 20, grid.y() + 40) == 1
+                    && grid.hit(grid.x() + 20, grid.y() + 40 + 3 * 26) == 6, "list tiles can be tapped");
+            check(grid.hit(grid.x() + grid.w() - 12, grid.y() + 12) == ShortcutGrid.CLOSE
+                    && grid.hit(grid.x() + 30, grid.y() + grid.h() - 14) == ShortcutGrid.EDIT
+                    && grid.hit(1, 1) == ShortcutGrid.OUTSIDE, "list close, edit and outside");
+            Screen screen = new Screen(size[0], size[1], size[2]);
+            grid.draw(screen, store, false, -1);
+            save(screen, "out/" + size[0] + "-shortcuts");
+        }
+
+        // buttons on screen are placed and styled like any HUD box
+        HudEditor editor = new HudEditor(store, () -> { });
+        Screen screen = new Screen(585, 270, 2);
+        editor.draw(screen, 585, 270);
+        save(screen, "out/585-hud-shortcuts");
+        Hud.Info[] infos = new Hud.Info[Hud.KEYS.length];
+        for (int i = 0; i < 4; i++) {
+            infos[Hud.FIRST_SHORTCUT + i] = Hud.Info.text(Shortcuts.name(store, i));
+        }
+        int[][] boxes = new int[Hud.KEYS.length][];
+        Screen playing = new Screen(585, 270, 2);
+        Hud.draw(playing, store, infos, 585, 270, boxes);
+        int[] first = boxes[Hud.FIRST_SHORTCUT];
+        check(first != null && first[3] >= 22 && boxes[0] == null, "screen buttons are finger sized");
+        save(playing, "out/585-buttons");
+        int x = first[0] + first[2] / 2;
+        int y = first[1] + first[3] / 2;
+        editor.down(x, y);
+        editor.up(x, y);
+        editor.draw(screen, 585, 270);
+        press(editor, screen, "on");
+        check(store.get("hud.s1.on", 0) == 1, "editor switches a button on");
+    }
+
     private static void hudTests() throws Exception {
         Memory saved = new Memory();
         boolean[] done = {false};
@@ -394,7 +449,7 @@ public class Preview {
             mixed.set("hud.look", style);
             String[] keys = Hud.KEYS;
             for (int i = 0; i < keys.length; i++) {
-                mixed.set("hud." + keys[i] + ".color", new int[] {4, 10, 7, 3, 1, 8, 5}[i]);
+                mixed.set("hud." + keys[i] + ".color", new int[] {4, 10, 7, 3, 1, 8, 5}[i % 7]);
             }
             mixed.set("hud.fps.size", 150);
             mixed.set("hud.armor.row", 1);
@@ -460,7 +515,7 @@ public class Preview {
         tap(menu, 188, 216);
         check(pins.map.get("fav.render") == 0, "star unpins");
         render(menu, 585, 270, 2300);
-        tap(menu, 100, 46 + 6 * 30 + 15);
+        tap(menu, 100, 46 + 6 * 26 + 13);
         check(menu.tab() == 6, "all tabs fit without scrolling: " + menu.tab());
         render(menu, 585, 270, 2400);
         render(menu, 585, 270, 2650);
@@ -507,6 +562,7 @@ public class Preview {
         }
 
         hudTests();
+        shortcutTests();
 
         // colours: pick black, then drag on the wheel
         Host painter = new Host();

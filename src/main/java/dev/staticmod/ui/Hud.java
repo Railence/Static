@@ -2,7 +2,12 @@ package dev.staticmod.ui;
 
 /** The info boxes shown while playing. The editor and the game draw them the same way. */
 public final class Hud {
-    public static final String[] KEYS = {"fps", "coords", "direction", "clock", "ping", "armor", "held"};
+    public static final String[] KEYS = {"fps", "coords", "direction", "clock", "ping", "armor", "held",
+            "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"};
+    /** From here on the boxes are the player's shortcut buttons. */
+    public static final int FIRST_SHORTCUT = 7;
+    public static final String[] COLOR_NAMES = {"Menu", "Red", "Orange", "Yellow", "Green", "Aqua", "Blue",
+            "Purple", "Pink", "White", "Rainbow"};
     static final String[] NAMES = {"FPS", "Coordinates", "Direction", "Clock", "Ping", "Armor", "Tool"};
 
     static final int GLASS = 0;
@@ -49,7 +54,8 @@ public final class Hud {
         Info.gear(new Gear(null, 1, "363"), new Gear(null, 0.7, "370"), new Gear(null, 0.4, "198"), new Gear(null, 0.12, "23")),
         Info.gear(new Gear(null, 0.6, "937"))};
     static final double[][] START =
-            {{0, 0.02}, {0, 0.11}, {0, 0.20}, {1, 0.02}, {1, 0.11}, {1, 0.48}, {1, 0.82}};
+            {{0, 0.02}, {0, 0.11}, {0, 0.20}, {1, 0.02}, {1, 0.11}, {1, 0.48}, {1, 0.82},
+            {0.22, 0.02}, {0.5, 0.02}, {0.78, 0.02}, {0.22, 0.13}, {0.5, 0.13}, {0.78, 0.13}, {0.22, 0.24}, {0.78, 0.24}};
 
     private static final String[][] ICONS = {
         {".........", ".......##", ".......##", "....##.##", "....##.##", ".##.##.##", ".##.##.##", ".##.##.##"},
@@ -59,6 +65,37 @@ public final class Hud {
         {".#######.", "#.......#", "..#####..", ".#.....#.", "...###...", "..#...#..", "....#....", "........."},
         {"##.....##", "#########", "#########", ".#######.", ".#######.", ".#######.", ".#######.", "........."},
         {".#####...", "...####..", "....###..", "...#.##..", "..#...#..", ".#.....#.", "#........", "........."}};
+
+    /** Shortcut pictures: send, type, key. */
+    private static final String[][] ACTIONS = {
+        {".#######.", "#########", "##.#.#.##", "#########", ".#######.", "..##.....", "..#......", "........."},
+        {"......##.", ".....###.", "....###..", "...###...", "..###....", ".##......", ".........", "#########"},
+        {".........", "#########", "#.#.#.#.#", "#########", "#.#####.#", "#########", ".........", "........."}};
+
+    static String[] icon(HudEditor.Store store, int i) {
+        if (i < FIRST_SHORTCUT) {
+            return ICONS[i];
+        }
+        return ACTIONS[Math.max(0, Shortcuts.type(store, i - FIRST_SHORTCUT) - 1)];
+    }
+
+    /** A shortcut that does nothing yet has no button. */
+    static boolean exists(HudEditor.Store store, int i) {
+        return i < FIRST_SHORTCUT || Shortcuts.type(store, i - FIRST_SHORTCUT) != Shortcuts.EMPTY;
+    }
+
+    static String title(HudEditor.Store store, int i) {
+        return i < FIRST_SHORTCUT ? NAMES[i] : Shortcuts.name(store, i - FIRST_SHORTCUT);
+    }
+
+    static Info sample(HudEditor.Store store, int i) {
+        return i < FIRST_SHORTCUT ? SAMPLES[i] : Info.text(Shortcuts.name(store, i - FIRST_SHORTCUT));
+    }
+
+    /** Shortcut buttons start bigger, so a finger can hit them. */
+    static int normalSize(int i) {
+        return i < FIRST_SHORTCUT ? 100 : 150;
+    }
 
     // made once, because the HUD reads them every frame
     static final String[] X = keys("x");
@@ -85,7 +122,7 @@ public final class Hud {
     }
 
     static boolean isGear(int i) {
-        return i >= 5;
+        return i == 5 || i == 6;
     }
 
     static int style(HudEditor.Store store, int i) {
@@ -95,7 +132,7 @@ public final class Hud {
     }
 
     static double size(HudEditor.Store store, int i) {
-        return Math.max(MIN_SIZE, Math.min(MAX_SIZE, store.get(SIZE[i], 100))) / 100;
+        return Math.max(MIN_SIZE, Math.min(MAX_SIZE, store.get(SIZE[i], normalSize(i)))) / 100;
     }
 
     private static int colorIndex(HudEditor.Store store, int i) {
@@ -185,6 +222,10 @@ public final class Hud {
     private record Look(int style, int accent, int accent2, int onAccent, int text, int name) {
     }
 
+    static int accent(HudEditor.Store store, int i) {
+        return look(store, i).accent();
+    }
+
     private static Look look(HudEditor.Store store, int i) {
         int style = style(store, i);
         int color = colorIndex(store, i);
@@ -217,11 +258,11 @@ public final class Hud {
         c.text(text, x, y, color);
     }
 
-    private static void symbol(Canvas c, int style, int i, int x, int y, int color) {
+    private static void symbol(Canvas c, int style, String[] icon, int x, int y, int color) {
         if (style == CLEAR) {
-            Shapes.icon(c, ICONS[i], x + 1, y + 1, 0xFF000000);
+            Shapes.icon(c, icon, x + 1, y + 1, 0xFF000000);
         }
-        Shapes.icon(c, ICONS[i], x, y, color);
+        Shapes.icon(c, icon, x, y, color);
     }
 
     /** The shared backing of the Glass, Solid, Neon and Round styles. */
@@ -244,25 +285,25 @@ public final class Hud {
         }
     }
 
-    private static void line(Canvas c, Look look, int i, Info info, int x, int y, int w) {
+    private static void line(Canvas c, Look look, int i, String[] icon, Info info, int x, int y, int w) {
         int style = look.style();
         int textAt = x + 19;
         if (style == TILE) {
             int tile = info.warn() ? Theme.WARN : look.accent();
             Shapes.cutAcross(c, x, y, 17, 16, 5, Shapes.TL, tile, info.warn() ? Theme.WARN : look.accent2());
             Shapes.cut(c, x + 17, y, w - 17, 16, 5, Shapes.BR, PLATE);
-            symbol(c, style, i, x + 4, y + 4, info.warn() ? 0xFF0B1428 : look.onAccent());
+            symbol(c, style, icon, x + 4, y + 4, info.warn() ? 0xFF0B1428 : look.onAccent());
             textAt = x + 22;
         } else if (style == ROUND) {
             backing(c, look, x, y, w, 16);
             Shapes.circle(c, x + 2, y + 2, 12, info.warn() ? Theme.WARN : look.accent(),
                     info.warn() ? Theme.WARN : look.accent2());
-            symbol(c, style, i, x + 4, y + 4, info.warn() ? 0xFF0B1428 : look.onAccent());
+            symbol(c, style, icon, x + 4, y + 4, info.warn() ? 0xFF0B1428 : look.onAccent());
             textAt = x + 18;
         } else {
             backing(c, look, x, y, w, 16);
             int color = info.warn() ? Theme.WARN : style == SOLID ? look.onAccent() : look.accent();
-            symbol(c, style, i, x + 6, y + 4, color);
+            symbol(c, style, icon, x + 6, y + 4, color);
         }
         String[] parts = parts(i, info.text());
         for (int p = 0; p < parts.length; p++) {
@@ -276,7 +317,7 @@ public final class Hud {
     private static void thing(Canvas c, Look look, int i, Gear gear, int x, int y) {
         if (gear.stack() == null) {
             int color = look.style() == SOLID || look.style() == TILE ? Theme.WHITE : look.accent();
-            symbol(c, look.style(), i, x + 4, y + 4, color);
+            symbol(c, look.style(), ICONS[i], x + 4, y + 4, color);
         } else {
             c.item(gear.stack(), x, y);
         }
@@ -361,7 +402,7 @@ public final class Hud {
             c.zoom(size, b[0], b[1]);
         }
         if (info.gear() == null) {
-            line(c, look, i, info, b[0], b[1], natural[0]);
+            line(c, look, i, icon(store, i), info, b[0], b[1], natural[0]);
         } else {
             items(c, look, store, i, info, b[0], b[1], natural[0], natural[1]);
         }
@@ -372,9 +413,18 @@ public final class Hud {
 
     /** infos follows KEYS; null means that item is not shown right now. */
     public static void draw(Canvas c, HudEditor.Store store, Info[] infos, int screenW, int screenH) {
-        for (int i = 0; i < KEYS.length; i++) {
-            if (infos[i] != null) {
-                item(c, store, i, infos[i], box(c, store, i, infos[i], screenW, screenH));
+        draw(c, store, infos, screenW, screenH, null);
+    }
+
+    /** The same, and remembers in boxes where each item went, so fingers can find the buttons. */
+    public static void draw(Canvas c, HudEditor.Store store, Info[] infos, int screenW, int screenH, int[][] boxes) {
+        for (int i = 0; i < infos.length; i++) {
+            int[] box = infos[i] == null ? null : box(c, store, i, infos[i], screenW, screenH);
+            if (boxes != null) {
+                boxes[i] = box;
+            }
+            if (box != null) {
+                item(c, store, i, infos[i], box);
             }
         }
     }
