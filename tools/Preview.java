@@ -450,16 +450,35 @@ public class Preview {
         BallMenu left = BallMenu.beside(0, 100, 30, 585, 270);
         BallMenu right = BallMenu.beside(555, 240, 30, 585, 270);
         check(left.x() == 38 && right.x() + BallMenu.W <= 555 && right.y() + BallMenu.H <= 268, "pop-up opens where there is room");
-        check(left.hit(45, left.y() + 10) == 0 && left.hit(45, left.y() + 38) == 1 && left.hit(5, 5) == -1, "pop-up buttons");
+        check(left.hit(45, left.y() + 10) == 0 && left.hit(45, left.y() + 42) == 1 && left.hit(5, 5) == -1, "pop-up buttons");
         Menu behind = new Menu(new Host(), new Memory(), 1);
         render(behind, 585, 270, 0);
         Screen pop = render(behind, 585, 270, 1000);
-        left.draw(pop, "Jump", -1, 1);
+        left.draw(pop, "Jump", -1, 1, 400);
         BallMenu.notice(pop, "Screenshot saved", 585, 1000, 1000);
         save(pop, "out/585-popup");
         Screen half = new Screen(585, 270, 2);
-        right.draw(half, "Jump", 0, 0.45);
+        right.draw(half, "Jump", 0, 0.45, -1);
         save(half, "out/585-popup-opening");
+
+        // the pop-up stays open when the opening hold ends; ball at (0,100), size 30
+        int onBall = PopupTaps.target(left, 0, 100, 30, 15, 115);
+        int away = PopupTaps.target(left, 0, 100, 30, 292, 135);
+        int shot = PopupTaps.target(left, 0, 100, 30, 45, left.y() + 10);
+        check(onBall == PopupTaps.IGNORE && away == PopupTaps.CLOSE && shot == 0, "pop-up knows what is tapped");
+        PopupTaps taps = new PopupTaps(true);
+        taps.down(away, 1000);
+        check(taps.up(away) == PopupTaps.IGNORE, "a click while the opening finger is down is ignored");
+        taps.finger(false, 2000);
+        taps.down(away, 2050);
+        check(taps.up(away) == PopupTaps.IGNORE, "the click from lifting that finger is ignored");
+        taps.down(onBall, 3000);
+        check(taps.up(onBall) == PopupTaps.IGNORE, "tapping the ball keeps it open");
+        check(taps.up(away) == PopupTaps.IGNORE, "a release without a press is ignored");
+        taps.down(shot, 3100);
+        check(taps.pressed() == 0 && taps.up(shot) == 0, "a button works");
+        taps.down(away, 3200);
+        check(taps.up(away) == PopupTaps.CLOSE, "a tap away closes it");
 
         Host odd = new Host();
         odd.values.put("fov", 108);

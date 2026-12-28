@@ -99,3 +99,4 @@ dots and arrows, Minecraft setting names, colour picker, everything that already
 Horizon cannot run Fabric Java mods, so it is not a target.
 
 - 1.4.1 (27 Dec): user disliked the custom font and found 1.4.0 too flat. Now Minecraft's own font, gradients, drifting light and streaks, setting cards, glows. Preview video: `java -cp out/classes Preview film`, then ffmpeg on out/film.
+- 1.4.2 (28 Dec): pop-up stays open after the hold (PopupTaps ignores the lift of the opening finger and taps on the ball); colourful pop-up buttons with icons.

@@ -2,9 +2,15 @@ package dev.staticmod.ui;
 
 /** The small menu that opens beside the ball, and the short messages under the top edge. */
 public record BallMenu(int x, int y, boolean rightOfBall) {
-    public static final int W = 140;
-    private static final int ROW = 28;
+    public static final int W = 136;
+    private static final int ROW = 32;
     public static final int H = 2 * ROW;
+    private static final String[] CAMERA = {
+        "..####.....", "###########", "#...###...#", "#..#...#..#",
+        "#..#...#..#", "#...###...#", "###########"};
+    private static final String[] KEYBOARD = {
+        "###########", "#.........#", "#.#.#.#.#.#", "#.........#",
+        "#.#.#.#.#.#", "#.........#", "#..#####..#", "###########"};
 
     /** Beside the ball, on the side that has room. */
     public static BallMenu beside(int ballX, int ballY, int size, int width, int height) {
@@ -22,8 +28,11 @@ public record BallMenu(int x, int y, boolean rightOfBall) {
         return (int) ((py - y) / ROW);
     }
 
-    /** open goes from 0 to 1 while the two buttons slide out of the ball, one after the other. */
-    public void draw(Canvas c, String key, int pressed, double open) {
+    /**
+     * open goes from 0 to 1 while the two buttons slide out of the ball, one after the other.
+     * moving is the time the light has been playing over them, or -1 with animations off.
+     */
+    public void draw(Canvas c, String key, int pressed, double open, long moving) {
         String[] names = {"Screenshot", "Press " + key};
         for (int i = 0; i < names.length; i++) {
             double t = Math.max(0, Math.min(1, open * 1.35 - i * 0.35));
@@ -33,14 +42,27 @@ public record BallMenu(int x, int y, boolean rightOfBall) {
             }
             int left = x + (int) Math.round((1 - ease) * (rightOfBall ? -22 : 22));
             int top = y + i * ROW + 2;
-            c.alpha(ease);
+            int h = ROW - 4;
             boolean on = pressed == i;
+            c.alpha(ease);
+            double breathe = moving < 0 ? 0 : Math.sin(moving / 500.0 + i * 2);
+            int light = on ? 0xD0 : (int) (0x70 + 0x28 * breathe);
+            c.glow(left + W / 2.0, top + h / 2.0, W + 44, h + 30, 0, (light << 24) | (Theme.POP_TO & 0xFFFFFF));
             // solid, because it opens over menus and their text
-            Shapes.cutAcross(c, left, top, W, ROW - 4, 8, Shapes.LEAN,
-                    on ? Theme.ACCENT : 0xFF000000 | Theme.PANEL_TOP, on ? Theme.ACCENT_2 : 0xFF000000 | Theme.PANEL_BOTTOM);
-            Shapes.cutEdge(c, left, top, W, ROW - 4, 8, Shapes.LEAN, Theme.EDGE);
-            Shapes.centered(c, Shapes.fit(c, names[i], W - 20), left + W / 2, top + 8,
-                    on ? Theme.ON_ACCENT : Theme.TEXT);
+            Shapes.cutAcross(c, left, top, W, h, 10, Shapes.LEAN,
+                    on ? Theme.POP_VIVID : Theme.POP_FROM, on ? Theme.POP_LIGHT : Theme.POP_TO);
+            double way = moving < 0 ? 1 : ((moving + i * 350) % 2400) / 700.0;
+            if (way < 1) {
+                c.clip(left + 8, top, left + W - 8, top + h);
+                c.glow(left + (W + 30) * way - 15, top + h / 2.0, 26, h * 2.4, 25, 0x80FFFFFF);
+                c.unclip();
+            }
+            Shapes.cutEdge(c, left, top, W, h, 10, Shapes.LEAN, on ? 0xFFFFFFFF : 0x90FFFFFF);
+            // the icon sits in its own darker slanted tile
+            Shapes.cut(c, left + 5, top + 5, 21, h - 10, 6, Shapes.LEAN, 0x66000000);
+            String[] icon = i == 0 ? CAMERA : KEYBOARD;
+            Shapes.icon(c, icon, left + 10, top + (h - icon.length) / 2, Theme.WHITE);
+            c.text(Shapes.fit(c, names[i], W - 40), left + 33, top + 10, Theme.WHITE);
         }
         c.alpha(1);
     }

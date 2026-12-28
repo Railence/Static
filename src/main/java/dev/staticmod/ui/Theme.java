@@ -16,7 +16,7 @@ public final class Theme {
 
     public static int PANEL_TOP, PANEL_BOTTOM, RAIL, RAISED, CARD, TEXT, MUTED, FAINT,
             ACCENT, ACCENT_2, ACCENT_LIGHT, ACCENT_DEEP, ACCENT_PALE, ON_ACCENT, TRACK, LINE, EDGE,
-            HERO, HERO_2, CARD_FROM, CARD_TO;
+            HERO, HERO_2, CARD_FROM, CARD_TO, POP_FROM, POP_VIVID, POP_LIGHT, POP_TO;
 
     static {
         apply(DEFAULT_PRIMARY, DEFAULT_SECONDARY);
@@ -44,6 +44,13 @@ public final class Theme {
         // the other end of every gradient: the same colour leaning towards the next one round
         float[] hsv = ColorPicker.hsv(accent);
         ACCENT_2 = BLACK | ColorPicker.rgb((hsv[0] + 0.935f) % 1, hsv[1] * 0.95f, hsv[2] * 0.96f);
+        // the pop-up stays colourful: with a white or grey accent it falls back to Static's blue
+        int vivid = hsv[1] < 0.2 ? BLACK | DEFAULT_SECONDARY : accent;
+        float[] bright = ColorPicker.hsv(vivid);
+        POP_VIVID = vivid;
+        POP_FROM = Shapes.mix(vivid, BLACK, 0.45);
+        POP_TO = BLACK | ColorPicker.rgb((bright[0] + 0.935f) % 1, bright[1] * 0.95f, bright[2] * 0.88f);
+        POP_LIGHT = Shapes.mix(POP_TO, WHITE, 0.2);
         PANEL_TOP = alpha(Shapes.mix(base, accent, dark ? 0.2 : 0.1), 0xF6);
         CARD_FROM = alpha(Shapes.mix(TEXT, accent, 0.45), dark ? 0x22 : 0x1C);
         CARD_TO = alpha(TEXT, 0x08);
