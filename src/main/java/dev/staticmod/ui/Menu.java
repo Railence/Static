@@ -603,7 +603,7 @@ public final class Menu {
                     Shapes.cutAcross(c, at, y + 28, each, 14, 6, Shapes.LEAN, Theme.ACCENT, Theme.ACCENT_2);
                 }
                 for (int i = 0; i < row.choices().length; i++) {
-                    Shapes.centered(c, Shapes.fit(c, row.choices()[i], each - 6),
+                    Shapes.centered(c, Shapes.fit(c, row.choices()[i], each - 1),
                             x + each * i + each / 2, y + 32, i == chosen ? Theme.ON_ACCENT : Theme.MUTED);
                 }
             }

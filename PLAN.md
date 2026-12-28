@@ -103,3 +103,7 @@ Horizon cannot run Fabric Java mods, so it is not a target.
 
 ## 1.4.3 HUD restyle
 - Text boxes: bright value, quiet unit/axis names (X Y Z). Armor is a vertical list with uses left and bars (ui/Hud.java). Held START y is 0.82.
+
+## 1.5.0 HUD editor
+- Six styles (default Tile; setting key is now hud.look), per box: size 50-200, style, colour (incl. rainbow), show/hide; armor list/row and uses/percent/none.
+- Editor: tap a box for its panel, drag to move, snap Off/Lines/Fine Grid/Big Grid, Use For All, Reset All (asks twice).

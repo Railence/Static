@@ -97,7 +97,8 @@ final class GameOptions {
     private static int fallback(String id) {
         return switch (id) {
             case "preset" -> -1;
-            case "ball.size", "hud.background" -> 1;
+            case "ball.size" -> 1;
+            case "hud.look" -> dev.staticmod.ui.Hud.DEFAULT_STYLE;
             case "ball.opacity" -> 65;
             case "ball.holdTime" -> 10;
             case "ball.menuOpacity", "menu.scale" -> 100;

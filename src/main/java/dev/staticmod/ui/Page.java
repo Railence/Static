@@ -35,8 +35,8 @@ public record Page(String name, String about, String[] icon, List<Row> rows) {
             "###...###", "#.......#", "#.......#", ".........", ".........",
             ".........", "#.......#", "#.......#", "###...###"}, List.of(
             section("Layout"),
-            button("edit_hud", "Edit Layout", "Move HUD elements", "Open"),
-            choice("hud.style", "Style", "Background of HUD elements", "Glass", "Solid", "Clear"),
+            button("edit_hud", "Edit Layout", "Move, resize and recolor", "Open"),
+            choice("hud.look", "Style", "Look of HUD elements", "Glass", "Solid", "Clear", "Tile", "Neon", "Round"),
             section("Show"),
             toggle("hud.fps.on", "FPS", "Frames per second"),
             toggle("hud.coords.on", "Coordinates", "Your position"),

@@ -291,6 +291,123 @@ public class Preview {
         }
     }
 
+    private static void press(HudEditor editor, Screen screen, String id) {
+        editor.draw(screen, screen.w, screen.h);
+        int[] at = editor.find(id);
+        check(at != null, "HUD editor has button " + id);
+        editor.down(at[0], at[1]);
+        editor.up(at[0], at[1]);
+        editor.draw(screen, screen.w, screen.h);
+    }
+
+    private static final Hud.Info[] PLAYING = {Hud.Info.text("60 FPS"), Hud.Info.text("120  64  -30"),
+            Hud.Info.text("North"), Hud.Info.text("20:15"), Hud.Info.text("42 ms"),
+            Hud.Info.gear(new Hud.Gear(null, 1, "363"), new Hud.Gear(null, 0.7, "370"), new Hud.Gear(null, 0.4, "198"),
+                    new Hud.Gear(null, 0.1, "23")),
+            Hud.Info.gear(new Hud.Gear(null, 0.6, "937"))};
+
+    private static void hudTests() throws Exception {
+        Memory saved = new Memory();
+        boolean[] done = {false};
+        HudEditor editor = new HudEditor(saved, () -> done[0] = true);
+        Screen screen = new Screen(585, 270, 2);
+        editor.draw(screen, 585, 270);
+        save(screen, "out/585-hud-editor");
+        editor.down(12, 12);
+        editor.move(200, 200);
+        editor.up(200, 200);
+        check(saved.get("hud.fps.x", 0) > 0.2 && saved.get("hud.fps.y", 0) > 0.5, "HUD box can be dragged");
+        press(editor, screen, "reset");
+        check(saved.get("hud.fps.x", 0) > 0.2, "Reset All asks first");
+        press(editor, screen, "reset");
+        check(saved.get("hud.fps.x", 9) == 0, "Reset All puts boxes back");
+        // a tap selects a box; a tiny wobble does not move it
+        editor.down(12, 12);
+        editor.move(13, 13);
+        editor.up(13, 13);
+        editor.draw(screen, 585, 270);
+        check(editor.find("size+") != null && saved.get("hud.fps.x", 9) == 0, "tap selects without moving");
+        press(editor, screen, "size+");
+        press(editor, screen, "size+");
+        check(saved.get("hud.fps.size", 0) == 120, "size steps up");
+        press(editor, screen, "look+");
+        check(saved.get("hud.fps.look", -1) == 0, "style steps");
+        press(editor, screen, "look-");
+        press(editor, screen, "look-");
+        check(saved.get("hud.fps.look", -1) == 5, "style wraps round");
+        press(editor, screen, "color4");
+        check(saved.get("hud.fps.color", 0) == 4, "colour is picked");
+        press(editor, screen, "on");
+        check(saved.get("hud.fps.on", 0) == 1, "box switches on");
+        press(editor, screen, "all");
+        check(saved.get("hud.look", -1) == 5 && saved.get("hud.armor.color", 0) == 4
+                && saved.get("hud.ping.size", 0) == 120, "Use For All copies style, colour and size");
+        press(editor, screen, "one");
+        check(saved.get("hud.fps.size", 0) == 100 && saved.get("hud.ping.size", 0) == 120, "Reset resets one box");
+        press(editor, screen, "ok");
+        check(editor.find("done") != null, "OK goes back");
+        // snapping: dropped near the middle of the screen, the box lands on it
+        editor.down(12, 12);
+        editor.move(12 + 292 - 30, 100);
+        editor.draw(screen, 585, 270);
+        save(screen, "out/585-hud-snap");
+        editor.up(12 + 292 - 30, 100);
+        int width = 0;
+        for (int w = 20; w < 120; w++) {
+            double left = 4 + saved.get("hud.fps.x", 0) * (585 - w - 8);
+            if (Math.abs(left + w / 2.0 - 292) <= 1) {
+                width = w;
+                break;
+            }
+        }
+        check(width > 0, "box snaps to the middle");
+        press(editor, screen, "snap");
+        check(saved.get("hud.snap", 1) == 2, "snap mode changes");
+        press(editor, screen, "done");
+        check(done[0], "Done leaves the editor");
+
+        // the armor panel, on a small screen too
+        for (int[] size : new int[][] {{585, 270, 2}, {320, 180, 3}}) {
+            Memory look = new Memory();
+            HudEditor armor = new HudEditor(look, () -> { });
+            Screen small = new Screen(size[0], size[1], size[2]);
+            armor.draw(small, size[0], size[1]);
+            int x = size[0] - 12;
+            int y = (int) (size[1] * 0.5);
+            armor.down(x, y);
+            armor.up(x, y);
+            armor.draw(small, size[0], size[1]);
+            check(armor.find("row") != null, "armor has a layout button at " + size[0]);
+            save(small, "out/" + size[0] + "-hud-armor");
+        }
+
+        // every style; then sizes, colours and the row layout
+        for (int style = 0; style < 6; style++) {
+            Memory look = new Memory();
+            look.set("hud.look", style);
+            Screen hud = new Screen(585, 270, 2);
+            Hud.draw(hud, look, PLAYING, 585, 270);
+            save(hud, "out/585-hud" + style);
+        }
+        for (int style : new int[] {3, 4}) {
+            Memory mixed = new Memory();
+            mixed.set("hud.look", style);
+            String[] keys = Hud.KEYS;
+            for (int i = 0; i < keys.length; i++) {
+                mixed.set("hud." + keys[i] + ".color", new int[] {4, 10, 7, 3, 1, 8, 5}[i]);
+            }
+            mixed.set("hud.fps.size", 150);
+            mixed.set("hud.armor.row", 1);
+            mixed.set("hud.armor.numbers", 1);
+            mixed.set("hud.armor.x", 0.5);
+            mixed.set("hud.armor.y", 1);
+            mixed.set("hud.held.numbers", 2);
+            Screen hud = new Screen(585, 270, 2);
+            Hud.draw(hud, mixed, PLAYING, 585, 270);
+            save(hud, "out/585-hudmix" + style);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         new File("out").mkdirs();
         atlas = ImageIO.read(new File("../src/main/resources/assets/static/textures/gui/shapes.png"));
@@ -389,36 +506,7 @@ public class Preview {
             film();
         }
 
-        Map<String, Double> saved = new HashMap<>();
-        boolean[] done = {false};
-        HudEditor editor = new HudEditor(new HudEditor.Store() {
-            public double get(String k, double f) { return saved.getOrDefault(k, f); }
-            public void set(String k, double v) { saved.put(k, v); }
-            public void save() {}
-        }, () -> done[0] = true);
-        Screen screen = new Screen(585, 270, 2);
-        editor.draw(screen, 585, 270);
-        save(screen, "out/585-hud-editor");
-        editor.down(12, 12);
-        editor.move(200, 200);
-        editor.up(200, 200);
-        check(saved.get("hud.fps.x") > 0.2 && saved.get("hud.fps.y") > 0.5, "HUD box can be dragged");
-        editor.down(253, 135 + 14);
-        editor.up(253, 135 + 14);
-        check(saved.get("hud.fps.x") == 0, "Reset puts boxes back");
-        editor.down(331, 135 + 14);
-        editor.up(331, 135 + 14);
-        check(done[0], "Done leaves the editor");
-        for (int style = 0; style < 3; style++) {
-            Memory look = new Memory();
-            look.set("hud.style", style);
-            Screen hud = new Screen(585, 270, 2);
-            Hud.draw(hud, look, new Hud.Info[] {Hud.Info.text("60 FPS"), Hud.Info.text("120  64  -30"),
-                    Hud.Info.text("North"), Hud.Info.text("20:15"), Hud.Info.text("42 ms"),
-                    Hud.Info.gear(new Hud.Gear(null, 1, "363"), new Hud.Gear(null, 0.4, "198"), new Hud.Gear(null, 0.1, "23")),
-                    Hud.Info.gear(new Hud.Gear(null, 0.6, "120"))}, 585, 270);
-            save(hud, "out/585-hud" + style);
-        }
+        hudTests();
 
         // colours: pick black, then drag on the wheel
         Host painter = new Host();
