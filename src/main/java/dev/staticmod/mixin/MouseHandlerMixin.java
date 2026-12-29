@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(MouseHandler.class)
-public abstract class MouseHandlerMixin {
+public abstract class MouseHandlerMixin implements VirtualMouse.Game {
     @Shadow private double accumulatedDX;
     @Shadow private double accumulatedDY;
     @Shadow private double xpos;
@@ -52,19 +52,7 @@ public abstract class MouseHandlerMixin {
      */
     @Inject(method = "handleAccumulatedMovement", at = @At("HEAD"))
     private void static$readFingers(CallbackInfo ci) {
-        long window = static$window != 0 ? static$window : Minecraft.getInstance().getWindow().handle();
-        VirtualMouse.INSTANCE.frame(Minecraft.getInstance(), new VirtualMouse.Game() {
-            @Override
-            public void move(double x, double y) {
-                onMove(window, x, y, x - xpos, y - ypos);
-            }
-
-            @Override
-            public void button(boolean down) {
-                onButton(window, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0),
-                        down ? InputConstants.PRESS : InputConstants.RELEASE);
-            }
-        });
+        VirtualMouse.INSTANCE.frame(Minecraft.getInstance(), this);
         PlayTouch controls = StaticClient.controls;
         if (controls == null) {
             return;
@@ -74,5 +62,19 @@ public abstract class MouseHandlerMixin {
             accumulatedDX = controls.takeMoveX();
             accumulatedDY = controls.takeMoveY();
         }
+    }
+
+    // the virtual mouse's way in; no inner class here, which could not reach the game's private fields
+    @Override
+    public void move(double x, double y) {
+        long window = static$window != 0 ? static$window : Minecraft.getInstance().getWindow().handle();
+        onMove(window, x, y, x - xpos, y - ypos);
+    }
+
+    @Override
+    public void button(boolean down) {
+        long window = static$window != 0 ? static$window : Minecraft.getInstance().getWindow().handle();
+        onButton(window, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0),
+                down ? InputConstants.PRESS : InputConstants.RELEASE);
     }
 }
