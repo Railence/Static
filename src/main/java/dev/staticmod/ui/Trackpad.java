@@ -1,8 +1,9 @@
 package dev.staticmod.ui;
 
 /**
- * A virtual mouse worked by one finger, like a laptop's touchpad: slide to move the cursor,
- * tap to click where the cursor is, hold still and then slide to drag.
+ * A virtual mouse worked by one finger, the way DroidBridge's works: the cursor follows every
+ * movement, and a tap that stayed in place clicks where the cursor is. As there, dragging needs
+ * the launcher's own mouse button.
  */
 public final class Trackpad {
     /** What the game's mouse has to do. */
@@ -12,8 +13,6 @@ public final class Trackpad {
         void button(boolean down);
     }
 
-    /** The launcher's (and Android's) usual long press time. */
-    public static final long HOLD_MS = 400;
     /** How far a finger may wobble and still be tapping, as a part of the screen height. */
     private static final double SLOP = 0.022;
 
@@ -24,13 +23,11 @@ public final class Trackpad {
     private double x;
     private double y;
     private long finger = -1;
-    private long since;
     private double downX;
     private double downY;
     private double lastX;
     private double lastY;
     private boolean moved;
-    private boolean holding;
 
     public Trackpad(Mouse mouse) {
         this.mouse = mouse;
@@ -60,52 +57,36 @@ public final class Trackpad {
     }
 
     /** shareX and shareY are the finger's place as parts of the screen. */
-    public void down(long id, double shareX, double shareY, long time) {
+    public void down(long id, double shareX, double shareY) {
         if (finger != -1) {
             return; // one finger works the mouse
         }
         finger = id;
-        since = time;
         downX = lastX = shareX;
         downY = lastY = shareY;
         moved = false;
-        holding = false;
     }
 
-    public void move(long id, double shareX, double shareY, long time) {
+    public void move(long id, double shareX, double shareY) {
         if (id != finger) {
             return;
         }
-        tick(time);
-        if (!moved && Math.hypot((shareX - downX) * width / height, shareY - downY) > SLOP) {
+        if (Math.hypot((shareX - downX) * width / height, shareY - downY) > SLOP) {
             moved = true;
         }
-        if (moved) {
-            x = clamp(x + (shareX - lastX) * width * speed, width);
-            y = clamp(y + (shareY - lastY) * height * speed, height);
-            lastX = shareX;
-            lastY = shareY;
-            mouse.move(x, y);
-        }
+        x = clamp(x + (shareX - lastX) * width * speed, width);
+        y = clamp(y + (shareY - lastY) * height * speed, height);
+        lastX = shareX;
+        lastY = shareY;
+        mouse.move(x, y);
     }
 
-    /** A finger resting long enough holds the button down, so things can be dragged. */
-    public void tick(long time) {
-        if (finger != -1 && !moved && !holding && time - since >= HOLD_MS) {
-            holding = true;
-            mouse.move(x, y);
-            mouse.button(true);
-        }
-    }
-
-    public void up(long id, long time) {
+    public void up(long id) {
         if (id != finger) {
             return;
         }
         finger = -1;
-        if (holding) {
-            mouse.button(false);
-        } else if (!moved) {
+        if (!moved) {
             mouse.move(x, y);
             mouse.button(true);
             mouse.button(false);
@@ -114,9 +95,6 @@ public final class Trackpad {
 
     /** Lets go without clicking. */
     public void cancel() {
-        if (finger != -1 && holding) {
-            mouse.button(false);
-        }
         finger = -1;
     }
 

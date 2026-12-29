@@ -34,6 +34,8 @@ public final class VirtualMouse implements Trackpad.Mouse {
     private long lastRead;
     private boolean enabled;
     private double speed = 1;
+    /** Launcher presses that were held back, so their releases are held back too. */
+    private int held;
 
     private VirtualMouse() {
     }
@@ -42,6 +44,29 @@ public final class VirtualMouse implements Trackpad.Mouse {
     public boolean blocks() {
         long now = System.currentTimeMillis();
         return !sending && now - lastOn < AFTER_MS && now - Touch.lastFingerAt < AFTER_MS;
+    }
+
+    /**
+     * The same for a button. The launcher's own mouse buttons must keep working while another
+     * finger moves the cursor, so a release is only held back if its press was.
+     */
+    public boolean blocksButton(boolean press) {
+        if (sending) {
+            return false;
+        }
+        if (!blocks()) {
+            held = 0;
+            return false;
+        }
+        if (press) {
+            held++;
+            return true;
+        }
+        if (held > 0) {
+            held--;
+            return true;
+        }
+        return false;
     }
 
     /** A mouse that is not a finger moved the cursor. */
@@ -77,13 +102,12 @@ public final class VirtualMouse implements Trackpad.Mouse {
         lastOn = now;
         for (Touch.Event event; (event = Touch.nextEvent()) != null; ) {
             switch (event.type()) {
-                case DOWN -> trackpad.down(event.id(), event.x(), event.y(), event.time());
-                case MOVE -> trackpad.move(event.id(), event.x(), event.y(), event.time());
-                case UP -> trackpad.up(event.id(), event.time());
+                case DOWN -> trackpad.down(event.id(), event.x(), event.y());
+                case MOVE -> trackpad.move(event.id(), event.x(), event.y());
+                case UP -> trackpad.up(event.id());
                 case CANCEL -> trackpad.cancel();
             }
         }
-        trackpad.tick(now);
     }
 
     @Override
@@ -106,26 +130,19 @@ public final class VirtualMouse implements Trackpad.Mouse {
         }
     }
 
-    /** An arrow at the cursor, drawn over menus. */
+    /** The launcher's cursor, drawn over menus. */
     void draw(Minecraft client, GuiGraphicsExtractor g, int width, int height) {
         if (!on) {
             return;
         }
         int scale = Math.max(1, (int) client.getWindow().getGuiScale());
-        int x = (int) (trackpad.x() * width * scale / client.getWindow().getScreenWidth());
+        double screenWidth = client.getWindow().getScreenWidth();
+        int x = (int) (trackpad.x() * width * scale / screenWidth);
         int y = (int) (trackpad.y() * height * scale / client.getWindow().getScreenHeight());
-        int unit = Math.max(2, scale);
+        double real = LookSpeed.screenWidth();
         g.pose().pushMatrix();
         g.pose().scale(1f / scale);
-        // the dark edge first, then the white arrow on top
-        for (int row = 0; row < 11; row++) {
-            int length = row < 8 ? row + 1 : 11 - row;
-            g.fill(x - unit, y + (row - 1) * unit, x + (length + 1) * unit, y + (row + 2) * unit, 0xFF000000);
-        }
-        for (int row = 0; row < 11; row++) {
-            int length = row < 8 ? row + 1 : 11 - row;
-            g.fill(x, y + row * unit, x + length * unit, y + (row + 1) * unit, 0xFFFFFFFF);
-        }
+        CursorLook.draw(g, x, y, real > 0 ? width * scale / real : 1);
         g.pose().popMatrix();
     }
 
@@ -137,6 +154,9 @@ public final class VirtualMouse implements Trackpad.Mouse {
                 String prefs = Files.readString(TapGestures.PREFS);
                 // the setting is off unless the file says it is on
                 enabled = prefs.contains("name=\"virtual_mouse_enabled\" value=\"true\"");
+                if (enabled) {
+                    CursorLook.read(prefs);
+                }
                 Matcher matcher = SPEED.matcher(prefs);
                 speed = matcher.find() ? Math.max(25, Math.min(300, Integer.parseInt(matcher.group(1)))) / 100.0 : 1;
             } catch (IOException | RuntimeException e) {

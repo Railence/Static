@@ -42,8 +42,9 @@ final class TapGestures {
             return;
         }
         if (!moved && Math.hypot((x - downX) * aspect, y - downY) > SLOP) {
+            // as in the launcher: sliding stops a hold from starting, but breaking that has
+            // already started goes on while you look around
             moved = true;
-            release(); // same as the launcher: sliding away stops breaking
         }
         if (!moved && held == null && System.currentTimeMillis() - downTime >= HOLD_MS) {
             held = KeyMappingHelper.getBoundKeyOf(client.options.keyAttack);

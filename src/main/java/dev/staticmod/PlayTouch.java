@@ -14,6 +14,7 @@ public final class PlayTouch {
     private final Set<Long> known = new HashSet<>();
     private long ballFinger = -1;
     private long lookFinger = -1;
+    private final HotbarTouch hotbar = new HotbarTouch();
     /** A finger resting on a shortcut button, and where it was last. */
     private long buttonFinger = -1;
     private int button;
@@ -76,6 +77,7 @@ public final class PlayTouch {
             ball.stopTouch();
             ballFinger = -1;
             lookFinger = -1;
+            hotbar.cancel();
             dropButton();
             return;
         }
@@ -100,6 +102,7 @@ public final class PlayTouch {
             ballFinger = -1;
             lookFinger = -1;
             gestures.cancel();
+            hotbar.cancel();
             dropButton();
             moveX = 0;
             moveY = 0;
@@ -118,6 +121,7 @@ public final class PlayTouch {
             lookFinger = -1;
             gestures.up(client);
         }
+        hotbar.lift(present);
         if (buttonFinger != -1 && !present.contains(buttonFinger)) {
             // sliding off the button before lifting cancels it
             if (GameHud.buttonAt(buttonX, buttonY) == button) {
@@ -143,14 +147,16 @@ public final class PlayTouch {
                     continue;
                 } else if (onHotbar(px, py, width, height)) {
                     // DroidBridge's own hotbar tapping is off in this mode, so do it here
-                    int slot = (int) Math.floor((px - (width / 2 - 90)) / 20);
-                    client.player.getInventory().setSelectedSlot(Math.max(0, Math.min(8, slot)));
+                    hotbar.down(client, finger.serial(), slot(px, width));
                 } else if (lookFinger == -1) {
                     lookFinger = finger.serial();
                     lastX = finger.x();
                     lastY = finger.y();
                     gestures.down(finger.x(), finger.y());
                 }
+            }
+            if (finger.serial() == hotbar.finger() && onHotbar(px, py, width, height)) {
+                hotbar.slide(client, slot(px, width));
             }
             if (finger.serial() == ballFinger) {
                 ball.dragTo(px, py, width, height);
@@ -184,6 +190,10 @@ public final class PlayTouch {
 
     private static boolean onHotbar(double px, double py, int width, int height) {
         return px >= width / 2 - 91 && px < width / 2 + 91 && py >= height - 23;
+    }
+
+    private static int slot(double px, int width) {
+        return Math.max(0, Math.min(8, (int) Math.floor((px - (width / 2 - 90)) / 20)));
     }
 
     /** Collects finger movement in screen pixels, the same unit a mouse reports. */

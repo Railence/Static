@@ -41,7 +41,7 @@ public abstract class MouseHandlerMixin implements VirtualMouse.Game {
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void static$button(long window, MouseButtonInfo button, int action, CallbackInfo ci) {
         static$window = window;
-        if (VirtualMouse.INSTANCE.blocks()) {
+        if (VirtualMouse.INSTANCE.blocksButton(action == InputConstants.PRESS)) {
             ci.cancel();
         }
     }

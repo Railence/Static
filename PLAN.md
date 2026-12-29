@@ -126,3 +126,9 @@ Horizon cannot run Fabric Java mods, so it is not a target.
 - DroidBridge's TouchControlsOverlay.dispatchTouchEvent goes to dispatchTouchControllerHybridEvent for mods like ours and never reaches its virtual mouse.
 - VirtualMouse + ui/Trackpad: when prefs say virtual_mouse_enabled and a screen is open, finger events drive the cursor (slide, tap, hold-then-slide), launcher mouse events made by those fingers are cancelled, own arrow drawn. Speed follows virtual_mouse_speed_percent.
 - DroidBridge may still draw its own unmoving crosshair in the middle. Not tested on a phone.
+
+## 1.10.0 As DroidBridge does it
+Rule from the user: touch and mouse must be vanilla / DroidBridge's original or a 1:1 behaviour copy.
+- Virtual mouse: moves with every finger movement, tap clicks, no hold-to-drag (original has none; use the launcher's Mouse Left button, which keeps working).
+- Cursor: CursorLook reads the style/size settings and loads crosshair/dot/arrow PNG from the installed APK (or the custom file); drawn look-alike if it cannot. Nothing of DroidBridge's is shipped (its repo has no reuse licence).
+- Breaking that has started keeps going while looking around. Hotbar: slide between slots, double tap to offhand.

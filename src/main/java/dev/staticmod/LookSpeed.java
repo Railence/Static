@@ -57,6 +57,11 @@ final class LookSpeed {
         return percent;
     }
 
+    /** The phone's real screen width in pixels, or 0 before it is known. */
+    static double screenWidth() {
+        return screenWidth;
+    }
+
     /** A swipe across part of the screen, as the mouse movement DroidBridge would send at 100%. */
     static double moveX(double share) {
         return share * screenWidth * camera();
