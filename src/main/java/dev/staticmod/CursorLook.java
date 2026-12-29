@@ -131,9 +131,10 @@ final class CursorLook {
             return false;
         }
         return switch (size) {
-            case CROSSHAIR_SIZE -> left == 1 && top == 1 && right == 21 && bottom == 21 && seen < 300;
-            case DOT_SIZE -> left >= 8 && left <= 12 && right >= 116 && right <= 120;
-            default -> left <= 2 && top <= 1 && right >= 47 && right <= 50 && bottom >= 61;
+            // measured on the launcher's pictures
+            case CROSSHAIR_SIZE -> left == 2 && top == 2 && right == 21 && bottom == 21 && seen == 216;
+            case DOT_SIZE -> left == 10 && top == 10 && right == 118 && bottom == 118;
+            default -> left == 3 && top == 2 && right == 45 && bottom == 60;
         };
     }
 
