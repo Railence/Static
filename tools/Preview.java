@@ -565,7 +565,35 @@ public class Preview {
         }
     }
 
+    private static void trackpadTests() {
+        java.util.List<String> did = new java.util.ArrayList<>();
+        Trackpad pad = new Trackpad(new Trackpad.Mouse() {
+            public void move(double x, double y) { did.add("move " + Math.round(x) + " " + Math.round(y)); }
+            public void button(boolean down) { did.add(down ? "down" : "up"); }
+        });
+        pad.size(2000, 1000, 1);
+        pad.place(1000, 500);
+        pad.down(1, 0.1, 0.1, 0);
+        pad.up(1, 80);
+        check(did.equals(java.util.List.of("move 1000 500", "down", "up")), "a tap clicks at the cursor: " + did);
+        did.clear();
+        pad.down(2, 0.5, 0.5, 1000);
+        pad.move(2, 0.6, 0.5, 1050);
+        pad.up(2, 1100);
+        check(pad.x() == 1200 && pad.y() == 500 && !did.contains("down"), "sliding only moves: " + did);
+        did.clear();
+        pad.down(3, 0.5, 0.5, 2000);
+        pad.tick(2400);
+        pad.move(3, 0.5, 0.7, 2450);
+        pad.up(3, 2500);
+        check(did.equals(java.util.List.of("move 1200 500", "down", "move 1200 700", "up")),
+                "holding then sliding drags: " + did);
+        pad.place(5000, -5);
+        check(pad.x() == 1999 && pad.y() == 0, "the cursor stays on the screen");
+    }
+
     public static void main(String[] args) throws Exception {
+        trackpadTests();
         new File("out").mkdirs();
         atlas = ImageIO.read(new File("../src/main/resources/assets/static/textures/gui/shapes.png"));
         glow = ImageIO.read(new File("../src/main/resources/assets/static/textures/gui/glow.png"));

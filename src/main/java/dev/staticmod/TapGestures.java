@@ -14,7 +14,7 @@ import net.minecraft.client.Minecraft;
  * It only does this when the launcher's gesture setting is on.
  */
 final class TapGestures {
-    private static final Path PREFS = Path.of(
+    static final Path PREFS = Path.of(
             "/data/data/ca.dnamobile.droidbridgelauncher/shared_prefs/java_launcher_touch_controls.xml");
     /** How far a finger may wobble, as a part of the screen height (about Android's 8dp). */
     private static final double SLOP = 0.022;

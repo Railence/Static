@@ -121,3 +121,8 @@ Horizon cannot run Fabric Java mods, so it is not a target.
 - User picked Oxanium (from Barlow, Poppins, Oxanium, Rajdhani) to replace Minecraft's font in all of Static's own screens and HUD. OFL, assets/static/font (one JSON per GUI scale 1-4, text size 10, headings 15; Minecraft's font fills missing letters).
 - The shortcut editor's text fields are hidden EditBoxes; ShortcutEditor.typing() writes their text and typing line.
 - Vanilla chat (Type shortcuts) stays in Minecraft's font.
+
+## 1.9.0 Virtual mouse (DroidBridge)
+- DroidBridge's TouchControlsOverlay.dispatchTouchEvent goes to dispatchTouchControllerHybridEvent for mods like ours and never reaches its virtual mouse.
+- VirtualMouse + ui/Trackpad: when prefs say virtual_mouse_enabled and a screen is open, finger events drive the cursor (slide, tap, hold-then-slide), launcher mouse events made by those fingers are cancelled, own arrow drawn. Speed follows virtual_mouse_speed_percent.
+- DroidBridge may still draw its own unmoving crosshair in the middle. Not tested on a phone.

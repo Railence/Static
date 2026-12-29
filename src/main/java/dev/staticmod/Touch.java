@@ -13,7 +13,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * Receives real finger positions from the launcher, using the TouchController mod's message
@@ -23,6 +25,32 @@ import java.util.concurrent.ConcurrentHashMap;
 final class Touch {
     /** serial is new every time a finger lands, even if the id is used again. */
     record Finger(long serial, double x, double y) { }
+
+    enum Kind { DOWN, MOVE, UP, CANCEL }
+
+    /** Every change in order, so a tap shorter than one frame is not lost. */
+    record Event(Kind type, long id, double x, double y, long time) { }
+
+    private static final Queue<Event> EVENTS = new ConcurrentLinkedQueue<>();
+    private static volatile boolean recording;
+    /** When a finger last touched, moved or lifted. */
+    static volatile long lastFingerAt;
+
+    static void record(boolean on) {
+        recording = on;
+        EVENTS.clear();
+    }
+
+    static Event nextEvent() {
+        return EVENTS.poll();
+    }
+
+    private static void note(Kind type, long id, double x, double y) {
+        lastFingerAt = System.currentTimeMillis();
+        if (recording) {
+            EVENTS.add(new Event(type, id, x, y, lastFingerAt));
+        }
+    }
 
     private static long nextSerial = 1;
 
@@ -136,12 +164,18 @@ final class Touch {
             float x = message.getFloat();
             float y = message.getFloat();
             Finger old = FINGERS.get(id);
-            FINGERS.put(id, new Finger(old == null ? nextSerial++ : old.serial(), x, y));
+            Finger now = new Finger(old == null ? nextSerial++ : old.serial(), x, y);
+            FINGERS.put(id, now);
             detected = true;
+            note(old == null ? Kind.DOWN : Kind.MOVE, now.serial(), x, y);
         } else if (type == 2 && message.remaining() == 4) {    // one finger lifted
-            FINGERS.remove((long) message.getInt());
+            Finger gone = FINGERS.remove((long) message.getInt());
+            if (gone != null) {
+                note(Kind.UP, gone.serial(), gone.x(), gone.y());
+            }
         } else if (type == 3) {                                // all fingers lifted
             FINGERS.clear();
+            note(Kind.CANCEL, 0, 0, 0);
         }
     }
 }

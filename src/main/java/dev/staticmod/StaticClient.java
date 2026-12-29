@@ -85,6 +85,11 @@ public class StaticClient implements ClientModInitializer {
             }
         });
 
+        // The virtual mouse's arrow goes over every menu, Static's own too
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
+                ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) ->
+                        VirtualMouse.INSTANCE.draw(client, graphics, s.width, s.height)));
+
         // Floating ball on every menu screen
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof StaticScreen || screen instanceof HudEditScreen
