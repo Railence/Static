@@ -175,7 +175,7 @@ public final class HudEditor {
             if (k == color) {
                 Shapes.rect(c, sx - 2, sy - 2, 18, 18, Theme.TEXT);
             }
-            swatch(c, k, sx, sy);
+            swatch(c, k, sx, sy, 14);
         }
 
         if (gear) {
@@ -198,18 +198,18 @@ public final class HudEditor {
         button(c, id + "+", ">", x + 194, y, 28, false);
     }
 
-    private void swatch(Canvas c, int k, int x, int y) {
+    static void swatch(Canvas c, int k, int x, int y, int side) {
         if (k == 0) {
             // the menu's own colour, marked with a white dot
-            Shapes.rect(c, x, y, 14, 14, Theme.ACCENT);
-            Shapes.rect(c, x + 5, y + 5, 4, 4, Theme.ON_ACCENT);
+            Shapes.rect(c, x, y, side, side, Theme.ACCENT);
+            Shapes.rect(c, x + side / 2 - 2, y + side / 2 - 2, 4, 4, Theme.ON_ACCENT);
         } else if (k == Hud.RAINBOW) {
             int[] stripes = {1, 3, 4, 6, 7};
             for (int s = 0; s < stripes.length; s++) {
-                Shapes.rect(c, x + s * 14 / 5, y, (s + 1) * 14 / 5 - s * 14 / 5, 14, Hud.COLORS[stripes[s]]);
+                Shapes.rect(c, x + s * side / 5, y, (s + 1) * side / 5 - s * side / 5, side, Hud.COLORS[stripes[s]]);
             }
         } else {
-            Shapes.rect(c, x, y, 14, 14, Hud.COLORS[k]);
+            Shapes.rect(c, x, y, side, side, Hud.COLORS[k]);
         }
     }
 
@@ -400,13 +400,7 @@ public final class HudEditor {
     }
 
     private void reset(int i) {
-        store.set(Hud.X[i], Hud.START[i][0]);
-        store.set(Hud.Y[i], Hud.START[i][1]);
-        store.set(Hud.SIZE[i], Hud.normalSize(i));
-        store.set(Hud.LOOK[i], -1);
-        store.set(Hud.COLOR[i], 0);
-        store.set(Hud.ROW[i], 0);
-        store.set(Hud.NUMBERS[i], 0);
+        Hud.resetBox(store, i);
     }
 
     private String buttonAt(double x, double y) {

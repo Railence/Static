@@ -86,16 +86,8 @@ public record Page(String name, String about, String[] icon, List<Row> rows) {
         new Page("Shortcuts", "Your own buttons", new String[] {
             "....###..", "...###...", "..###....", ".######..", "...####..",
             "....##...", "...##....", "..##.....", "..#......"}, List.of(
-            section("Use"),
-            button("short_list", "Shortcut List", "Every shortcut in one place", "Open"),
-            button("short_move", "Screen Buttons", "Place and style them", "Move"),
-            section("Your Shortcuts"),
-            button("slot.1", "Shortcut 1", "", "Edit"),
-            button("slot.2", "Shortcut 2", "", "Edit"),
-            button("slot.3", "Shortcut 3", "", "Edit"),
-            button("slot.4", "Shortcut 4", "", "Edit"),
-            button("slot.5", "Shortcut 5", "", "Edit"),
-            button("slot.6", "Shortcut 6", "", "Edit"),
-            button("slot.7", "Shortcut 7", "", "Edit"),
-            button("slot.8", "Shortcut 8", "", "Edit"))));
+            section("Shortcuts"),
+            button("short_list", "Shortcut List", "Every shortcut as a big button", "Open"),
+            button("short_edit", "Shortcut Editor", "Make, change and delete them", "Open"),
+            button("short_move", "Screen Buttons", "Drag, resize and style them", "Move"))));
 }

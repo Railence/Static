@@ -8,10 +8,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/** All shortcuts at once: tap one to use it, or switch to editing. */
+/** All shortcuts at once: tap one to use it, or open the editor. */
 class ShortcutScreen extends Screen {
     private final Screen parent;
-    private boolean editing;
     private int pressed = ShortcutGrid.NOTHING;
 
     ShortcutScreen(Screen parent) {
@@ -33,7 +32,7 @@ class ShortcutScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
-        grid().draw(new McCanvas(g), Settings.INSTANCE, editing, pressed);
+        grid().draw(new McCanvas(g), Settings.INSTANCE, pressed);
     }
 
     @Override
@@ -53,10 +52,10 @@ class ShortcutScreen extends Screen {
             Sounds.play(minecraft, "close");
             onClose();
         } else if (chosen == ShortcutGrid.EDIT) {
-            editing = !editing;
             Sounds.play(minecraft, "tap");
+            minecraft.gui.setScreen(new ShortcutEditScreen(this, 0));
         } else if (chosen >= 0) {
-            if (editing || Shortcuts.type(Settings.INSTANCE, chosen) == Shortcuts.EMPTY) {
+            if (Shortcuts.type(Settings.INSTANCE, chosen) == Shortcuts.EMPTY) {
                 Sounds.play(minecraft, "tap");
                 minecraft.gui.setScreen(new ShortcutEditScreen(this, chosen));
             } else {

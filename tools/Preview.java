@@ -327,13 +327,13 @@ public class Preview {
         for (int[] size : new int[][] {{585, 270, 2}, {320, 180, 3}}) {
             ShortcutGrid grid = ShortcutGrid.centred(size[0], size[1]);
             check(grid.x() >= 0 && grid.y() >= 0 && grid.y() + grid.h() <= size[1], "list fits at " + size[0]);
-            check(grid.hit(grid.x() + 20, grid.y() + 40) == 0 && grid.hit(grid.x() + grid.w() - 20, grid.y() + 40) == 1
-                    && grid.hit(grid.x() + 20, grid.y() + 40 + 3 * 26) == 6, "list tiles can be tapped");
+            check(grid.hit(grid.x() + 20, grid.y() + 40) == 0 && grid.hit(grid.x() + grid.w() - 20, grid.y() + 40) == 3
+                    && grid.hit(grid.x() + 20, grid.y() + 40 + 58) == 4, "list tiles can be tapped");
             check(grid.hit(grid.x() + grid.w() - 12, grid.y() + 12) == ShortcutGrid.CLOSE
                     && grid.hit(grid.x() + 30, grid.y() + grid.h() - 14) == ShortcutGrid.EDIT
                     && grid.hit(1, 1) == ShortcutGrid.OUTSIDE, "list close, edit and outside");
             Screen screen = new Screen(size[0], size[1], size[2]);
-            grid.draw(screen, store, false, -1);
+            grid.draw(screen, store, -1);
             save(screen, "out/" + size[0] + "-shortcuts");
         }
 
@@ -350,7 +350,10 @@ public class Preview {
         Screen playing = new Screen(585, 270, 2);
         Hud.draw(playing, store, infos, 585, 270, boxes);
         int[] first = boxes[Hud.FIRST_SHORTCUT];
-        check(first != null && first[3] >= 22 && boxes[0] == null, "screen buttons are finger sized");
+        check(first != null && first[2] == 44 && first[3] == 44 && boxes[0] == null, "screen buttons are big squares");
+        int[] last = boxes[Hud.FIRST_SHORTCUT + 3];
+        check(first[1] == 4 && last[1] == 4 && Math.abs((first[0] + last[0] + 44) / 2 - 292) <= 1,
+                "they sit in a centred row at the top");
         save(playing, "out/585-buttons");
         int x = first[0] + first[2] / 2;
         int y = first[1] + first[3] / 2;
@@ -359,6 +362,107 @@ public class Preview {
         editor.draw(screen, 585, 270);
         press(editor, screen, "on");
         check(store.get("hud.s1.on", 0) == 1, "editor switches a button on");
+    }
+
+    private static ShortcutEditor editor;
+    private static Screen paper;
+    private static Memory shorts;
+
+    private static void redraw() {
+        editor.draw(paper, null);
+        // stand in for the game's text fields
+        for (String what : new String[] {"name", "text"}) {
+            ShortcutEditor.Area a = editor.field(what);
+            String value = shorts.text(Shortcuts.setting(editor.slot(), what), "");
+            if (a != null && !value.isEmpty()) {
+                paper.text(value, a.x() + 7, a.y() + 5, 0xFFFFFFFF);
+            }
+        }
+    }
+
+    private static void tap(String id) {
+        redraw();
+        int[] at = editor.find(id);
+        check(at != null, "shortcut editor has " + id);
+        editor.down(at[0], at[1]);
+        editor.up(at[0], at[1]);
+        redraw();
+    }
+
+    private static void editorTests() throws Exception {
+        for (int[] size : new int[][] {{585, 270, 2}, {320, 180, 3}}) {
+            shorts = new Memory();
+            Shortcuts.addExamples(shorts);
+            boolean[] closed = {false};
+            editor = new ShortcutEditor(shorts, new ShortcutEditor.Host() {
+                public java.util.List<String> keyNames() { return java.util.List.of("Esc", "Toggle GUI", "Jump"); }
+                public java.util.List<String> keyIds() { return java.util.List.of("esc", "gui", "key.jump"); }
+                public void close() { closed[0] = true; }
+                public void moveButtons() { }
+                public void refresh() { }
+            }, 2);
+            editor.resize(size[0], size[1]);
+            ShortcutEditor.Area p = editor.panel();
+            check(p.x() >= 0 && p.y() >= 0 && p.x() + p.w() <= size[0] && p.y() + p.h() <= size[1],
+                    "editor fits at " + size[0]);
+            paper = new Screen(size[0], size[1], size[2]);
+            redraw();
+            save(paper, "out/" + size[0] + "-editor");
+            tap("slot3");
+            paper = new Screen(size[0], size[1], size[2]);
+            redraw();
+            save(paper, "out/" + size[0] + "-editor-new");
+            tap("new3");
+            check(Shortcuts.type(shorts, 3) == Shortcuts.KEY && shorts.get("hud.s4.on", 0) == 1,
+                    "new shortcut gets a screen button");
+            tap("keys");
+            paper = new Screen(size[0], size[1], size[2]);
+            redraw();
+            save(paper, "out/" + size[0] + "-editor-keys");
+            tap("key2");
+            check(Shortcuts.name(shorts, 3).equals("Jump"), "key is chosen");
+            tap("color4");
+            check(shorts.get("hud.s4.color", 0) == 4, "editor picks a colour");
+            tap("screen");
+            check(shorts.get("hud.s4.on", 1) == 0, "screen button can be switched off");
+            tap("type1");
+            tap("coords");
+            check(Shortcuts.message(shorts, 3).equals("{coords}"), "coords chip adds the word");
+            tap("copy");
+            check(editor.slot() == 4 && Shortcuts.message(shorts, 4).equals("{coords}")
+                    && shorts.get("hud.s5.color", 0) == 4, "duplicate copies into a free place");
+            tap("delete");
+            check(Shortcuts.type(shorts, 4) == Shortcuts.SEND, "delete asks first");
+            tap("delete");
+            check(Shortcuts.type(shorts, 4) == Shortcuts.EMPTY && Shortcuts.message(shorts, 4).isEmpty(),
+                    "delete empties the place");
+            tap("done");
+            check(closed[0], "editor closes");
+        }
+        // eight buttons still fit on a small screen, on two rows
+        Memory many = new Memory();
+        Hud.Info[] infos = new Hud.Info[Hud.KEYS.length];
+        for (int i = 0; i < Shortcuts.COUNT; i++) {
+            many.set(Shortcuts.setting(i, "type"), Shortcuts.SEND);
+            many.setText(Shortcuts.setting(i, "name"), i % 2 == 0 ? "My Coords" : "Spawn");
+            many.set("hud.s" + (i + 1) + ".on", 1);
+            infos[Hud.FIRST_SHORTCUT + i] = Hud.Info.text("x");
+        }
+        for (int style = 0; style < 6; style++) {
+            many.set("hud.look", style);
+            int[][] boxes = new int[Hud.KEYS.length][];
+            Screen screen = new Screen(320, 180, 3);
+            Hud.draw(screen, many, infos, 320, 180, boxes);
+            boolean inside = true;
+            for (int i = Hud.FIRST_SHORTCUT; i < Hud.KEYS.length; i++) {
+                for (int j = Hud.FIRST_SHORTCUT; j < i; j++) {
+                    inside &= Math.abs(boxes[i][0] - boxes[j][0]) >= 44 || Math.abs(boxes[i][1] - boxes[j][1]) >= 44;
+                }
+                inside &= boxes[i][0] >= 0 && boxes[i][0] + 44 <= 320;
+            }
+            check(inside, "eight buttons fit without overlapping, style " + style);
+            save(screen, "out/320-tiles" + style);
+        }
     }
 
     private static void hudTests() throws Exception {
@@ -563,6 +667,7 @@ public class Preview {
 
         hudTests();
         shortcutTests();
+        editorTests();
 
         // colours: pick black, then drag on the wheel
         Host painter = new Host();

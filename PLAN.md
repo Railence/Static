@@ -112,3 +112,7 @@ Horizon cannot run Fabric Java mods, so it is not a target.
 - 8 slots (ui/Shortcuts.java): send message/command, type in chat, press key; {coords} {x} {y} {z}; 1 s between sends; never repeats.
 - Ball pop-up has a Shortcuts button (ShortcutScreen); new Shortcuts tab; ShortcutEditScreen uses vanilla widgets.
 - Screen buttons are HUD boxes s1..s8 (HUD editor places/styles them); PlayTouch gives them their own finger.
+
+## 1.7.0 Shortcut editor
+- Screen buttons are 44x44 tiles, auto centred row at the top until dragged (keys x2/y2/size2).
+- ui/ShortcutEditor.java: list + settings, delete (asks twice), duplicate, key picker; vanilla EditBox only for typing (no frame). "Nothing" type gone.

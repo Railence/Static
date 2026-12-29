@@ -1,5 +1,8 @@
 package dev.staticmod.ui;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** The info boxes shown while playing. The editor and the game draw them the same way. */
 public final class Hud {
     public static final String[] KEYS = {"fps", "coords", "direction", "clock", "ping", "armor", "held",
@@ -54,8 +57,11 @@ public final class Hud {
         Info.gear(new Gear(null, 1, "363"), new Gear(null, 0.7, "370"), new Gear(null, 0.4, "198"), new Gear(null, 0.12, "23")),
         Info.gear(new Gear(null, 0.6, "937"))};
     static final double[][] START =
-            {{0, 0.02}, {0, 0.11}, {0, 0.20}, {1, 0.02}, {1, 0.11}, {1, 0.48}, {1, 0.82},
-            {0.22, 0.02}, {0.5, 0.02}, {0.78, 0.02}, {0.22, 0.13}, {0.5, 0.13}, {0.78, 0.13}, {0.22, 0.24}, {0.78, 0.24}};
+            {{0, 0.02}, {0, 0.11}, {0, 0.20}, {1, 0.02}, {1, 0.11}, {1, 0.48}, {1, 0.82}};
+    /** A shortcut button nobody has moved. */
+    private static final double AUTO = -1;
+    /** A shortcut button's width and height at normal size. */
+    private static final int TILE_SIZE = 44;
 
     private static final String[][] ICONS = {
         {".........", ".......##", ".......##", "....##.##", "....##.##", ".##.##.##", ".##.##.##", ".##.##.##"},
@@ -92,16 +98,11 @@ public final class Hud {
         return i < FIRST_SHORTCUT ? SAMPLES[i] : Info.text(Shortcuts.name(store, i - FIRST_SHORTCUT));
     }
 
-    /** Shortcut buttons start bigger, so a finger can hit them. */
-    static int normalSize(int i) {
-        return i < FIRST_SHORTCUT ? 100 : 150;
-    }
-
     // made once, because the HUD reads them every frame
-    static final String[] X = keys("x");
-    static final String[] Y = keys("y");
+    static final String[] X = keys("x", "x2");
+    static final String[] Y = keys("y", "y2");
     static final String[] ON = keys("on");
-    static final String[] SIZE = keys("size");
+    static final String[] SIZE = keys("size", "size2");
     /** -1 follows the style chosen for the whole HUD. */
     static final String[] LOOK = keys("look");
     static final String[] COLOR = keys("color");
@@ -109,6 +110,15 @@ public final class Hud {
     static final String[] ROW = keys("row");
     /** 0 uses left, 1 percent, 2 bar only. */
     static final String[] NUMBERS = keys("numbers");
+
+    /** Shortcut buttons changed shape in 1.7.0, so their place and size are saved under new names. */
+    private static String[] keys(String end, String shortcutEnd) {
+        String[] keys = keys(end);
+        for (int i = FIRST_SHORTCUT; i < keys.length; i++) {
+            keys[i] = "hud." + KEYS[i] + "." + shortcutEnd;
+        }
+        return keys;
+    }
 
     private static String[] keys(String end) {
         String[] keys = new String[KEYS.length];
@@ -132,7 +142,7 @@ public final class Hud {
     }
 
     static double size(HudEditor.Store store, int i) {
-        return Math.max(MIN_SIZE, Math.min(MAX_SIZE, store.get(SIZE[i], normalSize(i)))) / 100;
+        return Math.max(MIN_SIZE, Math.min(MAX_SIZE, store.get(SIZE[i], 100))) / 100;
     }
 
     private static int colorIndex(HudEditor.Store store, int i) {
@@ -189,6 +199,9 @@ public final class Hud {
 
     /** Width and height at normal size. */
     private static int[] natural(Canvas c, HudEditor.Store store, int i, Info info, int style) {
+        if (i >= FIRST_SHORTCUT) {
+            return new int[] {TILE_SIZE, TILE_SIZE};
+        }
         if (info.gear() == null) {
             int text = textLength(c, i, parts(i, info.text()));
             return new int[] {text + (style == TILE ? 27 : style == ROUND ? 25 : 24), 16};
@@ -213,9 +226,73 @@ public final class Hud {
         double size = size(store, i);
         int w = (int) Math.round(natural[0] * size);
         int h = (int) Math.round(natural[1] * size);
-        int x = 4 + (int) Math.round(store.get(X[i], START[i][0]) * Math.max(0, screenW - w - 8));
-        int y = 4 + (int) Math.round(store.get(Y[i], START[i][1]) * Math.max(0, screenH - h - 8));
+        double shareX = store.get(X[i], i < FIRST_SHORTCUT ? START[i][0] : AUTO);
+        double shareY = store.get(Y[i], i < FIRST_SHORTCUT ? START[i][1] : AUTO);
+        if (shareX < 0 || shareY < 0) {
+            int[] at = inRow(store, i, screenW);
+            return new int[] {at[0], at[1], w, h};
+        }
+        int x = 4 + (int) Math.round(shareX * Math.max(0, screenW - w - 8));
+        int y = 4 + (int) Math.round(shareY * Math.max(0, screenH - h - 8));
         return new int[] {x, y, w, h};
+    }
+
+    /**
+     * The place of an unmoved button: centred rows along the top, the ones switched on first
+     * and (only the editor shows them) the others below.
+     */
+    private static int[] inRow(HudEditor.Store store, int i, int screenW) {
+        boolean on = store.get(ON[i], 0) > 0;
+        int y = 4;
+        List<Integer> row = new ArrayList<>();
+        int width = 0;
+        for (boolean group : new boolean[] {true, false}) {
+            for (int j = FIRST_SHORTCUT; j < KEYS.length; j++) {
+                if (!exists(store, j) || (store.get(ON[j], 0) > 0) != group) {
+                    continue;
+                }
+                int side = (int) Math.round(TILE_SIZE * size(store, j));
+                if (!row.isEmpty() && width + 4 + side > screenW - 8) {
+                    if (row.contains(i)) {
+                        return new int[] {rowStart(store, row, i, width, screenW), y};
+                    }
+                    y += tallest(store, row) + 4;
+                    row.clear();
+                    width = 0;
+                }
+                width += (row.isEmpty() ? 0 : 4) + side;
+                row.add(j);
+            }
+            // switched-off buttons start a row of their own
+            if (group && on && row.contains(i)) {
+                break;
+            }
+            if (group && !row.isEmpty()) {
+                y += tallest(store, row) + 4;
+                row.clear();
+                width = 0;
+            }
+        }
+        return new int[] {row.contains(i) ? rowStart(store, row, i, width, screenW) : 4, y};
+    }
+
+    private static int rowStart(HudEditor.Store store, List<Integer> row, int i, int width, int screenW) {
+        int x = (screenW - width) / 2;
+        for (int j : row) {
+            if (j == i) {
+                break;
+            }
+            x += (int) Math.round(TILE_SIZE * size(store, j)) + 4;
+        }
+        return x;
+    }
+
+    private static int tallest(HudEditor.Store store, List<Integer> row) {
+        int tallest = 0;
+        for (int j : row) {
+            tallest = Math.max(tallest, (int) Math.round(TILE_SIZE * size(store, j)));
+        }
+        return tallest;
     }
 
     /** The colours one box is drawn with. */
@@ -393,6 +470,97 @@ public final class Hud {
         }
     }
 
+    /** An icon with every pixel drawn twice as big or more. */
+    private static void big(Canvas c, String[] rows, int x, int y, int scale, int color) {
+        for (int row = 0; row < rows.length; row++) {
+            for (int column = 0; column < rows[row].length(); column++) {
+                if (rows[row].charAt(column) == '#') {
+                    Shapes.rect(c, x + column * scale, y + row * scale, scale, scale, color);
+                }
+            }
+        }
+    }
+
+    /** A name on one line, or on two when it is too long for one. */
+    private static String[] lines(Canvas c, String name, int width) {
+        if (c.textWidth(name) <= width) {
+            return new String[] {name};
+        }
+        int cut = name.lastIndexOf(' ');
+        while (cut > 0 && c.textWidth(name.substring(0, cut)) > width) {
+            cut = name.lastIndexOf(' ', cut - 1);
+        }
+        if (cut <= 0) {
+            cut = name.length() - 1;
+            while (cut > 1 && c.textWidth(name.substring(0, cut)) > width) {
+                cut--;
+            }
+        }
+        return new String[] {name.substring(0, cut), Shapes.fit(c, name.substring(cut).trim(), width)};
+    }
+
+    /** A shortcut as a big button: its picture with its name under it, in the box's style and colour. */
+    static void tile(Canvas c, HudEditor.Store store, int slot, int x, int y, int w, int h) {
+        int i = FIRST_SHORTCUT + slot;
+        Look look = look(store, i);
+        int corners = Shapes.TL | Shapes.BR;
+        int symbol = look.accent();
+        int text = Theme.WHITE;
+        switch (look.style()) {
+            case TILE, SOLID -> {
+                if (look.style() == TILE) {
+                    // a darker edge underneath makes it look like a key that can be pushed
+                    Shapes.cut(c, x, y + 3, w, h - 3, 9, corners, Shapes.mix(look.accent2(), 0xFF000000, 0.45));
+                    Shapes.cut(c, x, y, w, h - 3, 9, corners, look.accent(), look.accent2());
+                } else {
+                    Shapes.cutAcross(c, x, y, w, h, 9, corners, look.accent(), look.accent2());
+                }
+                symbol = look.onAccent();
+                text = look.onAccent();
+            }
+            case GLASS -> {
+                Shapes.cut(c, x, y, w, h, 9, corners, Theme.CARD & 0xD8FFFFFF, Theme.CARD & 0xA8FFFFFF);
+                Shapes.rect(c, x, y + h - 3, w - 9, 3, look.accent());
+                text = Theme.TEXT;
+            }
+            case NEON -> {
+                c.glow(x + w / 2.0, y + h / 2.0, w * 1.7, h * 1.7, 0, look.accent() & 0x50FFFFFF);
+                Shapes.cut(c, x, y, w, h, 9, corners, 0xDC04050A);
+                Shapes.cutEdge(c, x, y, w, h, 9, corners, look.accent());
+                text = look.accent();
+            }
+            case ROUND -> Shapes.round(c, x, y, w, h, 8, 0xB0101218);
+            default -> {
+            }
+        }
+        String[] icon = icon(store, i);
+        String[] name = lines(c, Shortcuts.name(store, slot), w - 4);
+        int scale = 2;
+        int iconW = icon[0].length() * scale;
+        // the picture and the name are centred together
+        int content = 8 * scale + (name.length == 1 ? 12 : 19);
+        int top = y + (h - content) / 2;
+        if (look.style() == CLEAR) {
+            big(c, icon, x + (w - iconW) / 2 + 1, top + 1, scale, 0xFF000000);
+        }
+        big(c, icon, x + (w - iconW) / 2, top, scale, symbol);
+        int line = top + 8 * scale + (name.length == 1 ? 5 : 3);
+        for (String part : name) {
+            words(c, look.style(), part, x + (w - c.textWidth(part)) / 2, line, text);
+            line += 9;
+        }
+    }
+
+    static void resetBox(HudEditor.Store store, int i) {
+        store.set(X[i], i < FIRST_SHORTCUT ? START[i][0] : AUTO);
+        store.set(Y[i], i < FIRST_SHORTCUT ? START[i][1] : AUTO);
+        store.set(SIZE[i], 100);
+        store.set(LOOK[i], -1);
+        store.set(COLOR[i], 0);
+        store.set(ROW[i], 0);
+        store.set(NUMBERS[i], 0);
+    }
+
     /** b is what box() returned for the same item. */
     static void item(Canvas c, HudEditor.Store store, int i, Info info, int[] b) {
         Look look = look(store, i);
@@ -401,7 +569,9 @@ public final class Hud {
         if (size != 1) {
             c.zoom(size, b[0], b[1]);
         }
-        if (info.gear() == null) {
+        if (i >= FIRST_SHORTCUT) {
+            tile(c, store, i - FIRST_SHORTCUT, b[0], b[1], natural[0], natural[1]);
+        } else if (info.gear() == null) {
             line(c, look, i, icon(store, i), info, b[0], b[1], natural[0]);
         } else {
             items(c, look, store, i, info, b[0], b[1], natural[0], natural[1]);

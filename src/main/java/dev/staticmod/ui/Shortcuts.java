@@ -47,18 +47,6 @@ public final class Shortcuts {
         return name.length() > 16 ? name.substring(0, 15) + ".." : name;
     }
 
-    /** One line saying what the shortcut does. */
-    public static String about(HudEditor.Store store, int slot) {
-        int type = type(store, slot);
-        String what = switch (type) {
-            case SEND -> "sends " + message(store, slot);
-            case FILL -> "types " + message(store, slot);
-            case KEY -> "presses " + store.text(setting(slot, "keylabel"), "Esc");
-            default -> "";
-        };
-        return type == EMPTY ? "Not set up yet" : name(store, slot) + ": " + what;
-    }
-
     /** Swaps {coords}, {x}, {y} and {z} for where the player stands. */
     public static String expand(String text, int x, int y, int z) {
         String result = text.replace("{coords}", x + " " + y + " " + z).replace("{x}", Integer.toString(x))

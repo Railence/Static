@@ -571,8 +571,6 @@ public final class Menu {
                 keyName = host.info(row.id());
             }
             help = "Presses: " + keyName;
-        } else if (row.id().startsWith("slot.")) {
-            help = host.info(row.id());
         }
         c.text(Shapes.fit(c, help, helpW), x, y + 18, Theme.FAINT);
 
