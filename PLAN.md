@@ -116,3 +116,8 @@ Horizon cannot run Fabric Java mods, so it is not a target.
 ## 1.7.0 Shortcut editor
 - Screen buttons are 44x44 tiles, auto centred row at the top until dragged (keys x2/y2/size2).
 - ui/ShortcutEditor.java: list + settings, delete (asks twice), duplicate, key picker; vanilla EditBox only for typing (no frame). "Nothing" type gone.
+
+## 1.8.0 Oxanium font
+- User picked Oxanium (from Barlow, Poppins, Oxanium, Rajdhani) to replace Minecraft's font in all of Static's own screens and HUD. OFL, assets/static/font (one JSON per GUI scale 1-4, text size 10, headings 15; Minecraft's font fills missing letters).
+- The shortcut editor's text fields are hidden EditBoxes; ShortcutEditor.typing() writes their text and typing line.
+- Vanilla chat (Type shortcuts) stays in Minecraft's font.

@@ -57,5 +57,6 @@ Static has no x-ray, reach, auto-attack or auto-clicker. Servers have their own 
 ---
 
 <div align="center">
+<sub>Text font: Oxanium, SIL Open Font License.</sub><br>
 <sub>Static is not an official Minecraft product and is not affiliated with Mojang or Microsoft.</sub>
 </div>

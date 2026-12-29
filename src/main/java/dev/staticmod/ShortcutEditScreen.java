@@ -12,7 +12,8 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Connects the shortcut editor to the game. Only the typing uses the game's own text fields,
- * without their frames, so every launcher's keyboard works.
+ * so every launcher's keyboard works. They are not drawn: the editor writes their text itself,
+ * in Static's font.
  */
 class ShortcutEditScreen extends Screen implements ShortcutEditor.Host {
     private final Screen parent;
@@ -40,12 +41,10 @@ class ShortcutEditScreen extends Screen implements ShortcutEditor.Host {
         }
         String key = Shortcuts.setting(editor.slot(), what);
         EditBox box = new EditBox(font, a.x() + 7, a.y() + 5, a.w() - 14, 10, Component.literal(what));
-        box.setBordered(false);
-        box.setTextColor(0xFFFFFFFF);
         box.setMaxLength(length);
         box.setValue(Settings.INSTANCE.text(key, ""));
         box.setResponder(value -> Settings.INSTANCE.setText(key, value));
-        addRenderableWidget(box);
+        addWidget(box);
         return box;
     }
 
@@ -60,9 +59,18 @@ class ShortcutEditScreen extends Screen implements ShortcutEditor.Host {
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         String focused = name != null && name.isFocused() ? "name"
                 : message != null && message.isFocused() ? "text" : null;
-        editor.draw(new McCanvas(g), focused);
-        // the panel first, so the text is on top of it
+        McCanvas canvas = new McCanvas(g);
+        editor.draw(canvas, focused);
+        typing(canvas, "name", name);
+        typing(canvas, "text", message);
         super.extractRenderState(g, mouseX, mouseY, delta);
+    }
+
+    private void typing(McCanvas canvas, String what, EditBox box) {
+        if (box != null) {
+            boolean blink = System.currentTimeMillis() / 500 % 2 == 0;
+            editor.typing(canvas, what, box.getValue(), box.getCursorPosition(), box.isFocused() && blink);
+        }
     }
 
     @Override

@@ -8,10 +8,13 @@ import dev.staticmod.ui.Shapes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
-/** Draws the menu with Minecraft's own graphics and font. */
+/** Draws the menu with Minecraft's own graphics, in Static's font (Oxanium). */
 final class McCanvas implements Canvas {
     private static final Identifier SHAPES =
             Identifier.fromNamespaceAndPath("static", "textures/gui/shapes.png");
@@ -29,16 +32,54 @@ final class McCanvas implements Canvas {
     }
 
     private static final Map<String, Identifier> PICTURES = new HashMap<>();
+    /** The font is made once per GUI scale (1 to 4), so its letters stay sharp. */
+    private static final Style[] BODY = fonts("ui_");
+    private static final Style[] HEADING = fonts("title_");
+    /** The bigger font's capitals are this much taller than 7 units, so it is drawn that much lower. */
+    private static final float HEADING_DROP = 3.35f;
+    /** Text ready to draw, kept so nothing new is made every frame. */
+    private static final Map<String, Component> BODY_TEXT = new HashMap<>();
+    private static final Map<String, Component> HEADING_TEXT = new HashMap<>();
+    /** Where each letter of a waving title starts. */
+    private static final Map<String, int[]> OFFSETS = new HashMap<>();
+    private static int cachedScale;
+
     private final GuiGraphicsExtractor g;
     private final int scale;
-    /** How much bigger headings are; picked so the font's pixels stay square and sharp. */
-    private final float heading;
+    private final int font;
     private double opacity = 1;
 
     McCanvas(GuiGraphicsExtractor g) {
         this.g = g;
         this.scale = Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
-        this.heading = Math.round(scale * 1.5f) / (float) scale;
+        this.font = Math.min(scale, 4) - 1;
+        if (scale != cachedScale) {
+            cachedScale = scale;
+            BODY_TEXT.clear();
+            HEADING_TEXT.clear();
+            OFFSETS.clear();
+        }
+    }
+
+    private static Style[] fonts(String name) {
+        Style[] styles = new Style[4];
+        for (int i = 0; i < 4; i++) {
+            styles[i] = Style.EMPTY.withFont(new FontDescription.Resource(
+                    Identifier.fromNamespaceAndPath("static", name + (i + 1))));
+        }
+        return styles;
+    }
+
+    private static Component styled(Map<String, Component> cache, Style style, String text) {
+        Component component = cache.get(text);
+        if (component == null) {
+            if (cache.size() > 600) {
+                cache.clear(); // numbers that change keep adding new ones
+            }
+            component = Component.literal(text).withStyle(style);
+            cache.put(text, component);
+        }
+        return component;
     }
 
     @Override
@@ -104,44 +145,49 @@ final class McCanvas implements Canvas {
 
     @Override
     public void text(String text, int x, int y, int argb) {
-        int color = fade(argb);
-        // nearly invisible text would be drawn solid by the game
-        if ((color >>> 24) > 8) {
-            g.text(Minecraft.getInstance().font, text, x, y, color, false);
-        }
+        draw(styled(BODY_TEXT, BODY[font], text), x, y, argb);
     }
 
     @Override
     public int textWidth(String text) {
-        return Minecraft.getInstance().font.width(text);
+        return Minecraft.getInstance().font.width(styled(BODY_TEXT, BODY[font], text));
     }
 
     @Override
     public void title(String text, int x, int y, int argb) {
         g.pose().pushMatrix();
-        g.pose().translate(x, y);
-        g.pose().scale(heading);
-        text(text, 0, 0, argb);
+        g.pose().translate(x, y + HEADING_DROP);
+        draw(styled(HEADING_TEXT, HEADING[font], text), 0, 0, argb);
         g.pose().popMatrix();
     }
 
     @Override
     public int titleWidth(String text) {
-        return (int) Math.ceil(textWidth(text) * heading);
+        return Minecraft.getInstance().font.width(styled(HEADING_TEXT, HEADING[font], text));
     }
 
     @Override
     public void wave(String text, int x, int y, int from, int to, double phase) {
-        g.pose().pushMatrix();
-        g.pose().translate(x, y);
-        g.pose().scale(heading);
-        int at = 0;
-        for (int i = 0; i < text.length(); i++) {
-            String letter = LETTERS[text.charAt(i) & 127];
-            text(letter, at, 0, Shapes.mix(from, to, 0.5 + 0.5 * Math.sin(phase - i * 0.7)));
-            at += textWidth(letter);
+        int[] at = OFFSETS.get(text);
+        if (at == null) {
+            at = new int[text.length()];
+            for (int i = 0; i < at.length; i++) {
+                at[i] = titleWidth(text.substring(0, i));
+            }
+            OFFSETS.put(text, at);
         }
-        g.pose().popMatrix();
+        for (int i = 0; i < text.length(); i++) {
+            title(LETTERS[text.charAt(i) & 127], x + at[i], y,
+                    Shapes.mix(from, to, 0.5 + 0.5 * Math.sin(phase - i * 0.7)));
+        }
+    }
+
+    private void draw(Component text, int x, int y, int argb) {
+        int color = fade(argb);
+        // nearly invisible text would be drawn solid by the game
+        if ((color >>> 24) > 8) {
+            g.text(Minecraft.getInstance().font, text, x, y, color, false);
+        }
     }
 
     @Override

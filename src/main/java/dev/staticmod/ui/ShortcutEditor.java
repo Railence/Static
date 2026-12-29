@@ -5,8 +5,8 @@ import java.util.List;
 
 /**
  * The shortcut editor: every shortcut down the left side, the chosen one's settings on the right.
- * The screen puts the game's text fields (without their frames) where field() says, so
- * typing works with every launcher's keyboard.
+ * The screen keeps a hidden game text field for each place field() says, so typing works
+ * with every launcher's keyboard, and typing() writes what is in it.
  */
 public final class ShortcutEditor {
     public interface Host {
@@ -118,6 +118,52 @@ public final class ShortcutEditor {
             }
         }
         return -1;
+    }
+
+    /**
+     * Writes what is in a field, in Static's font, with the typing line at cursor.
+     * A long text slides so the line stays in view. Returns the part that is shown.
+     */
+    public String typing(Canvas c, String what, String value, int cursor, boolean line) {
+        Area a = field(what);
+        if (a == null) {
+            return "";
+        }
+        int room = a.w() - 14;
+        cursor = Math.max(0, Math.min(cursor, value.length()));
+        // the first letter that still leaves the typing line inside the field
+        int low = 0;
+        int high = cursor;
+        while (low < high) {
+            int middle = (low + high) / 2;
+            if (c.textWidth(value.substring(middle, cursor)) > room - 2) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        int start = low;
+        // and the last letter that fits
+        low = cursor;
+        high = value.length();
+        while (low < high) {
+            int middle = (low + high + 1) / 2;
+            if (c.textWidth(value.substring(start, middle)) > room) {
+                high = middle - 1;
+            } else {
+                low = middle;
+            }
+        }
+        String shown = value.substring(start, low);
+        if (!shown.isEmpty()) {
+            c.text(shown, a.x() + 7, a.y() + 5, Theme.WHITE);
+        }
+        if (line) {
+            int s = c.scale();
+            int x = a.x() + 7 + c.textWidth(value.substring(start, cursor));
+            c.pixels(x * s, (a.y() + 4) * s, x * s + s, (a.y() + 14) * s, Theme.WHITE);
+        }
+        return shown;
     }
 
     /** focused is "name", "text" or null. */

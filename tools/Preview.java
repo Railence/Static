@@ -7,7 +7,7 @@ import java.io.File;
 import java.util.*;
 import javax.imageio.ImageIO;
 
-/** Draws the menu outside the game and checks the finger handling. Font is only similar to Minecraft's. */
+/** Draws the menu outside the game and checks the finger handling. Uses Static's own font, at the game's sizes. */
 public class Preview {
     static final class Memory implements HudEditor.Store {
         final Map<String, Double> map = new HashMap<>();
@@ -21,7 +21,8 @@ public class Preview {
 
     static BufferedImage atlas;
     static BufferedImage glow;
-    static Font pixelFont;
+    static Font bodyFont;
+    static Font headingFont;
 
     static final class Screen implements Canvas {
         final BufferedImage image;
@@ -146,42 +147,36 @@ public class Preview {
         public void item(Object stack, int x, int y) {
         }
 
-        /** A look-alike of Minecraft's font if tools/mc.ttf is there, else a plain one. */
-        private Font font(int pixels) {
-            return pixelFont != null ? pixelFont.deriveFont(8f * pixels)
-                    : new Font("DejaVu Sans", Font.PLAIN, 1).deriveFont(8.4f * pixels);
+        /** The game's font sizes, from assets/static/font: 10 units for text and 15 for headings. */
+        private double width(String text, Font font) {
+            return font.getStringBounds(text, g.getFontRenderContext()).getWidth();
         }
 
-        /** Screen pixels per font pixel in headings. */
-        private int heading() {
-            return Math.round(s * 1.5f);
-        }
+        public int textWidth(String text) { return (int) Math.ceil(width(text, bodyFont.deriveFont(10f * s)) / s); }
 
-        private int width(String text, int pixels) {
-            return g.getFontMetrics(font(pixels)).stringWidth(text);
-        }
+        public int titleWidth(String text) { return (int) Math.ceil(width(text, headingFont.deriveFont(15f * s)) / s); }
 
-        public int textWidth(String text) { return (width(text, s) + s - 1) / s; }
-
-        public int titleWidth(String text) { return (width(text, heading()) + s - 1) / s; }
-
-        private void write(String text, int x, int y, int argb, int pixels) {
-            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+        /** baseline is in screen pixels. */
+        private void write(String text, double x, double baseline, int argb, Font font) {
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.setColor(new Color(fade(argb), true));
-            g.setFont(font(pixels));
-            g.drawString(text, x, y + 7 * pixels);
+            g.setFont(font);
+            g.drawString(text, (float) x, (float) baseline);
         }
 
-        public void text(String text, int x, int y, int argb) { write(text, x * s, y * s, argb, s); }
+        public void text(String text, int x, int y, int argb) {
+            write(text, x * s, (y + 7) * s, argb, bodyFont.deriveFont(10f * s));
+        }
 
-        public void title(String text, int x, int y, int argb) { write(text, x * s, y * s, argb, heading()); }
+        /** The game draws headings 3.35 units lower, on the same kind of baseline 7 units down. */
+        public void title(String text, int x, int y, int argb) {
+            write(text, x * s, (y + 10.35) * s, argb, headingFont.deriveFont(15f * s));
+        }
 
         public void wave(String text, int x, int y, int from, int to, double phase) {
-            int at = x * s;
             for (int i = 0; i < text.length(); i++) {
-                String letter = text.substring(i, i + 1);
-                write(letter, at, y * s, Shapes.mix(from, to, 0.5 + 0.5 * Math.sin(phase - i * 0.7)), heading());
-                at += width(letter, heading());
+                title(text.substring(i, i + 1), x + titleWidth(text.substring(0, i)), y,
+                        Shapes.mix(from, to, 0.5 + 0.5 * Math.sin(phase - i * 0.7)));
             }
         }
 
@@ -370,13 +365,9 @@ public class Preview {
 
     private static void redraw() {
         editor.draw(paper, null);
-        // stand in for the game's text fields
         for (String what : new String[] {"name", "text"}) {
-            ShortcutEditor.Area a = editor.field(what);
             String value = shorts.text(Shortcuts.setting(editor.slot(), what), "");
-            if (a != null && !value.isEmpty()) {
-                paper.text(value, a.x() + 7, a.y() + 5, 0xFFFFFFFF);
-            }
+            editor.typing(paper, what, value, value.length(), false);
         }
     }
 
@@ -428,6 +419,13 @@ public class Preview {
             tap("type1");
             tap("coords");
             check(Shortcuts.message(shorts, 3).equals("{coords}"), "coords chip adds the word");
+            String longText = "abcdefgh ".repeat(28) + "END";
+            ShortcutEditor.Area line = editor.field("text");
+            String tail = editor.typing(paper, "text", longText, longText.length(), true);
+            String head = editor.typing(paper, "text", longText, 0, true);
+            check(tail.endsWith("END") && paper.textWidth(tail) <= line.w() - 14,
+                    "a long message shows its end while typing there");
+            check(head.startsWith("abc") && paper.textWidth(head) <= line.w() - 14, "and its start at the start");
             tap("copy");
             check(editor.slot() == 4 && Shortcuts.message(shorts, 4).equals("{coords}")
                     && shorts.get("hud.s5.color", 0) == 4, "duplicate copies into a free place");
@@ -571,9 +569,9 @@ public class Preview {
         new File("out").mkdirs();
         atlas = ImageIO.read(new File("../src/main/resources/assets/static/textures/gui/shapes.png"));
         glow = ImageIO.read(new File("../src/main/resources/assets/static/textures/gui/glow.png"));
-        if (new File("mc.ttf").exists()) {
-            pixelFont = Font.createFont(Font.TRUETYPE_FONT, new File("mc.ttf"));
-        }
+        String fonts = "../src/main/resources/assets/static/font/";
+        bodyFont = Font.createFont(Font.TRUETYPE_FONT, new File(fonts + "oxanium_semibold.ttf"));
+        headingFont = Font.createFont(Font.TRUETYPE_FONT, new File(fonts + "oxanium_bold.ttf"));
         String[] names = {"home", "video", "controls", "hud", "sound", "menu", "ball"};
         // 585x270 is a 2340x1080 phone at 50% resolution; 320x240 is Minecraft's smallest
         for (int[] size : new int[][] {{585, 270}, {320, 240}}) {
